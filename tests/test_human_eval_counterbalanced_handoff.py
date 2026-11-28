@@ -233,3 +233,50 @@ def test_pair_verification_never_reads_coordinator_blinding_key(case, monkeypatc
         case["canonical_root"], case["reverse_root"]
     )
     handoff._require_bundle_pair_sources_unchanged(observed)
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "blinding_key.csv"])
+def test_coordinator_change_after_second_source_verification_fails(case, monkeypatch, name):
+    """A pair receipt cannot certify coordinator evidence altered after its last audit."""
+    original = exporter.verify_annotator_bundle_against_source
+
+    def mutate_after_verification(*, expected_presentation_order, **kwargs):
+        receipt = original(expected_presentation_order=expected_presentation_order, **kwargs)
+        if expected_presentation_order == "reverse":
+            path = case["packet_root"] / name
+            path.write_bytes(path.read_bytes() + b"\n")
+        return receipt
+
+    monkeypatch.setattr(exporter, "verify_annotator_bundle_against_source", mutate_after_verification)
+    with pytest.raises(ValueError, match=rf"coordinator {name} changed during source-bound"):
+        handoff.verify_counterbalanced_handoff(**case)
+
+
+def test_same_byte_task_manifest_replacement_between_orders_fails(case, monkeypatch):
+    """Both byte-valid individual receipts must refer to one observed generation."""
+    original = exporter.verify_annotator_bundle_against_source
+
+    def replace_before_reverse(*, expected_presentation_order, **kwargs):
+        if expected_presentation_order == "reverse":
+            path = case["task_manifest_path"]
+            replacement = path.with_suffix(".replacement")
+            replacement.write_bytes(path.read_bytes())
+            replacement.replace(path)
+        return original(expected_presentation_order=expected_presentation_order, **kwargs)
+
+    monkeypatch.setattr(exporter, "verify_annotator_bundle_against_source", replace_before_reverse)
+    with pytest.raises(ValueError, match="task manifest changed during source-bound"):
+        handoff.verify_counterbalanced_handoff(**case)
+
+
+def test_coordinator_permissions_changed_during_final_bundle_check_fails(case, monkeypatch):
+    """The closing governing-source check must follow the pair's last bundle reread."""
+    original = handoff._require_bundle_pair_sources_unchanged
+
+    def expose_after_bundle_recheck(observations):
+        original(observations)
+        (case["packet_root"] / "blinding_key.csv").chmod(0o644)
+
+    monkeypatch.setattr(handoff, "_require_bundle_pair_sources_unchanged", expose_after_bundle_recheck)
+    with pytest.raises(ValueError, match="coordinator blinding_key.csv changed during source-bound"):
+        handoff.verify_counterbalanced_handoff(**case)

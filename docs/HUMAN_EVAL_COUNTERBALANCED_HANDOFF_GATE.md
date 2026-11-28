@@ -178,3 +178,23 @@ mutable filesystem aliasing, not unauthorized post-verification access,
 physical distribution mistakes, or an absence of genuinely independent human
 annotators.
 
+
+
+### Shared governing-source observation window
+
+Both individual source-bound bundle audits validate coordinator artifact bytes,
+the task manifest and the frozen guide, but those serial audits close their
+own windows separately. The pair gate now additionally captures the visible
+identities of the shared coordinator directory and all four coordinator files,
+the task manifest and the frozen guide before either audit. It rechecks those
+identities after the final pair-wide bundle byte recheck. A changed source
+generation (including a same-byte replacement or a permission-only change)
+cannot satisfy an otherwise successful pair receipt merely because the
+individual audits passed. The outer check uses metadata only; it does not
+read or expose the private key. The individual source-bound verifiers still
+perform the required byte and source validation. This is an observable local
+custody check, not an atomic snapshot, independent historical authentication
+or evidence of human rating collection. Synthetic regressions cover changes
+after the second audit, a same-byte task-manifest replacement between audits,
+and a permission change during the final bundle check. No frozen evidence or
+rubric is changed.

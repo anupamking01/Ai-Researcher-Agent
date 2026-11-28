@@ -150,6 +150,26 @@ def verify_counterbalanced_handoff(
     # Take the pair-wide checkpoint before either serial source-bound audit.
     # The audits validate contents; the closing check prevents a stale first
     # bundle from being accepted after the second has been inspected.
+    # The governing inputs are shared by both audits. Observe their identities
+    # before either audit and close that window after the final bundle reread.
+    # The individual source verifiers already validate their bytes against the
+    # pinned manifest; this outer layer need not open the private blinding key.
+    governing_paths = {
+        label: path
+        for label, path in exporter._source_bound_original_paths(
+            common["packet_root"], canonical_root,
+            common["task_manifest_path"], common["annotator_guide_path"],
+        ).items()
+        if not label.startswith("annotator ")
+    }
+    try:
+        governing_signatures = {
+            label: exporter._evidence_stat_signature(path)
+            for label, path in governing_paths.items()
+        }
+    except OSError as exc:
+        raise ValueError("governing source unavailable before paired handoff") from exc
+
     pair_sources = _snapshot_bundle_pair_sources(canonical_root, reverse_root)
     receipts = {
         "canonical": exporter.verify_annotator_bundle_against_source(
@@ -174,6 +194,12 @@ def verify_counterbalanced_handoff(
         raise ValueError("counterbalanced annotator guides do not match")
 
     _require_bundle_pair_sources_unchanged(pair_sources)
+    exporter._require_source_bound_originals_unchanged(
+        paths=governing_paths,
+        original_signatures=governing_signatures,
+        original_bytes={},
+        output_root=None,
+    )
 
     # The export verifier proves both presentations contain the same rows and
     # content in opposite order relative to the pinned coordinator source.
