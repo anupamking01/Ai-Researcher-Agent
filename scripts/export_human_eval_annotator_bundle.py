@@ -26,7 +26,7 @@ from pathlib import Path
 
 from scripts import build_human_eval_packet as build
 from scripts import freeze_human_eval_ratings as freeze
-from scripts.verify_human_eval_packet import verify_packet
+from scripts.verify_human_eval_packet import _read_unscored_template, verify_packet
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -377,29 +377,7 @@ def _read_jsonl_packet(content: bytes) -> list[dict]:
 
 
 def _read_ratings_template(content: bytes) -> list[dict]:
-    try:
-        text = content.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise ValueError("annotator ratings template is not valid UTF-8") from exc
-    reader = csv.DictReader(io.StringIO(text, newline=""))
-    if reader.fieldnames != list(build.RATING_FIELDS):
-        raise ValueError("annotator ratings template schema mismatch")
-    rows = list(reader)
-    if not rows:
-        raise ValueError("annotator ratings template contains no rows")
-    for row in rows:
-        if None in row or any(value is None for value in row.values()):
-            raise ValueError("annotator ratings template contains malformed rows")
-        populated = {
-            name: value
-            for name, value in row.items()
-            if name != "blind_id" and str(value).strip()
-        }
-        if populated:
-            raise ValueError(
-                f"annotator ratings template must be unscored for {row.get('blind_id', '')}"
-            )
-    return rows
+    return _read_unscored_template(content, label="annotator ratings template")
 
 
 def _ordered_artifacts(
@@ -655,7 +633,7 @@ def _verify_annotator_bundle_contents(
         expected_blind_ids.reverse()
     if packet_ids != expected_blind_ids:
         raise ValueError("annotator packet blind IDs deviate from generated presentation order")
-    template_ids = [str(row["blind_id"]).strip() for row in template_rows]
+    template_ids = [row["blind_id"] for row in template_rows]
     if not all(packet_ids) or len(set(packet_ids)) != len(packet_ids):
         raise ValueError("annotator packet blind IDs must be unique and non-empty")
     if set(packet_ids) != set(template_ids) or len(template_ids) != len(set(template_ids)):

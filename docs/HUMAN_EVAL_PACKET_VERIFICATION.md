@@ -333,3 +333,19 @@ artifact bytes must not receive a successful verification receipt for a
 different schema. Correctly typed generator output is unchanged. This is
 local schema consistency, not independent historical authentication or
 evidence of genuine human ratings.
+
+
+## Exact unscored template cells at both verification boundaries
+
+The coordinator and standalone annotator verifiers now share the strict
+single-physical-record CSV reader and exact unscored-template validator.
+An ID must be nonempty and already trimmed; the ID comparisons use the
+actual delivered value. All non-ID cells must be empty, not whitespace-only.
+This prevents a coherently rehashed distribution from silently repairing
+padded identifiers, skipping blank records, accepting malformed quoting or
+reinterpreting multiline cells. Valid generated canonical and reverse
+templates remain supported. This applies only to pre-distribution templates,
+not to actual human-rating submissions or their free-text notes.
+Synthetic regressions exercise both verification boundaries. No historical
+results or human ratings are altered; these checks do not authenticate the
+original archive or authorize distribution.

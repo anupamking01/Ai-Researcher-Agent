@@ -191,6 +191,20 @@ def _read_csv(content: bytes, *, fields: tuple[str, ...], label: str) -> list[di
     return rows
 
 
+def _read_unscored_template(content: bytes, *, label: str) -> list[dict]:
+    """Validate generated template cells, without normalizing delivered values."""
+    rows = _read_csv(content, fields=build.RATING_FIELDS, label=label)
+    if not rows:
+        raise ValueError(f"{label} contains no rows")
+    for row in rows:
+        blind_id = row["blind_id"]
+        if not blind_id or blind_id != blind_id.strip():
+            raise ValueError(f"{label} blind_id must be non-empty, already-trimmed text")
+        if any(value != "" for name, value in row.items() if name != "blind_id"):
+            raise ValueError(f"{label} must remain unscored; non-ID cells must be empty")
+    return rows
+
+
 def _read_packet(content: bytes, *, task_manifest: dict) -> list[dict]:
     try:
         packet_text = content.decode("utf-8")
@@ -653,26 +667,10 @@ def verify_packet(
             label=f"variant coverage for {task_id}",
         )
 
-    template_rows = _read_csv(
-        contents["ratings_template"],
-        fields=build.RATING_FIELDS,
-        label="ratings_template.csv",
+    template_rows = _read_unscored_template(
+        contents["ratings_template"], label="ratings_template.csv",
     )
-    template_blind_ids = []
-    for row in template_rows:
-        blind_id = row["blind_id"].strip()
-        if not blind_id:
-            raise ValueError("ratings_template.csv contains an empty blind_id")
-        template_blind_ids.append(blind_id)
-        nonblank = {
-            name: value
-            for name, value in row.items()
-            if name != "blind_id" and str(value).strip()
-        }
-        if nonblank:
-            raise ValueError(
-                f"ratings_template.csv must remain unscored for {blind_id}: {sorted(nonblank)}"
-            )
+    template_blind_ids = [row["blind_id"] for row in template_rows]
     if len(set(template_blind_ids)) != len(template_blind_ids):
         raise ValueError("ratings_template.csv contains duplicate blind IDs")
     _require_equal(set(template_blind_ids), packet_blind_ids, label="template/packet blind-id coverage")

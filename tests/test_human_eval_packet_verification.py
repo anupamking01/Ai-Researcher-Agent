@@ -1447,3 +1447,28 @@ def test_packet_manifest_rejects_boolean_runtime_schema_version(packet_case):
     path.write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="content validator runtime contract mismatch"):
         _verify(packet_case)
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "diagnostic"),
+    [
+        ("blind_id", " H001", "already-trimmed"),
+        ("blind_id", "H001 ", "already-trimmed"),
+        ("annotator_id", " ", "must remain unscored"),
+        ("correctness_1_5", "\t", "must remain unscored"),
+        ("notes", "  ", "must remain unscored"),
+    ],
+)
+def test_rehashed_template_requires_exact_generated_cells(packet_case, field, value, diagnostic):
+    path = packet_case["output_root"] / "ratings_template.csv"
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    rows[0][field] = value
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=build.RATING_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    _refresh_artifact(packet_case, "ratings_template")
+    with pytest.raises(ValueError, match=diagnostic):
+        _verify(packet_case)

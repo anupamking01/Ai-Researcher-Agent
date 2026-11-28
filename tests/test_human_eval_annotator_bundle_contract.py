@@ -522,3 +522,34 @@ def test_delivery_pin_cli_disallows_pin_during_unpinned_export(tmp_path, monkeyp
     ])
     with pytest.raises(SystemExit, match="requires --verify-only"):
         exporter.main()
+
+
+
+@pytest.mark.parametrize(
+    ("mutate", "diagnostic"),
+    [
+        (lambda raw: raw.replace(b",H001,", b", H001,", 1), "already-trimmed"),
+        (lambda raw: raw.replace(b",H001,", b",H001 ,", 1), "already-trimmed"),
+        (lambda raw: raw.replace(b",H001,", b" ,H001,", 1), "must remain unscored"),
+        (lambda raw: raw.replace(b",H001,", b',"H001"junk,', 1), "malformed CSV quoting"),
+        (lambda raw: raw.replace(b",H001,", b',H001,"\r\n"', 1), "multiline CSV record"),
+        (lambda raw: raw + b"\r\n", "blank physical CSV record"),
+    ],
+)
+def test_standalone_bundle_rejects_rehashed_template_ambiguity(tmp_path, mutate, diagnostic):
+    root = _write_bundle(tmp_path / "bundle", _rows())
+    path = root / "ratings_template.csv"
+    original = path.read_bytes()
+    changed = mutate(original)
+    assert changed != original
+    path.write_bytes(changed)
+    manifest_path = root / "annotator_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["artifacts"]["ratings_template"] = {
+        "path": path.name, **exporter._fingerprint(changed),
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match=diagnostic):
+        exporter.verify_annotator_bundle(root)
