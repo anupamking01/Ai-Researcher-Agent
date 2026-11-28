@@ -349,3 +349,20 @@ not to actual human-rating submissions or their free-text notes.
 Synthetic regressions exercise both verification boundaries. No historical
 results or human ratings are altered; these checks do not authenticate the
 original archive or authorize distribution.
+
+
+## Exact numeric schema at the annotator delivery boundary
+
+Standalone annotator-bundle verification now reuses the coordinator's
+recursive type-sensitive JSON comparison for manifest identity, validator
+source and runtime contracts, and all three delivered artifact fingerprints.
+A schema version of 2.0, a numeric 0 in place of the Boolean coordinator
+exclusion flag, or a float in place of an integer byte count cannot receive
+a successful receipt merely because Python treats the values as equal.
+The same applies to nested Markdown rendering options. Nine synthetic
+regressions use a matching pin for the altered manifest to establish that
+fingerprint equality cannot substitute for schema validation. The existing
+integer report-count check and legacy standalone JSONL serialization policy
+are unchanged. This is local manifest-schema consistency, not independent
+historical authentication, permission to distribute, or human validation.
+No frozen observations, human rubric, or ratings are changed.

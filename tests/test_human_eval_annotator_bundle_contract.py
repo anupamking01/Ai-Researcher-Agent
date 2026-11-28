@@ -553,3 +553,41 @@ def test_standalone_bundle_rejects_rehashed_template_ambiguity(tmp_path, mutate,
     )
     with pytest.raises(ValueError, match=diagnostic):
         exporter.verify_annotator_bundle(root)
+
+
+@pytest.mark.parametrize(
+    ("path", "substitute", "diagnostic"),
+    [
+        (("schema_version",), float, "schema_version mismatch"),
+        (("coordinator_artifacts_included",), int, "coordinator_artifacts_included mismatch"),
+        (("content_validator", "bytes"), float, "content validator source contract mismatch"),
+        (("content_validator_runtime", "schema_version"), float, "content validator runtime contract mismatch"),
+        (("content_validator_runtime", "schema_version"), bool, "content validator runtime contract mismatch"),
+        (("content_validator_runtime", "markdown_options", "html"), int, "content validator runtime contract mismatch"),
+        (("artifacts", "packet", "bytes"), float, "artifact fingerprint mismatch"),
+        (("artifacts", "ratings_template", "bytes"), float, "artifact fingerprint mismatch"),
+        (("artifacts", "annotator_instructions", "bytes"), float, "artifact fingerprint mismatch"),
+    ],
+)
+def test_standalone_bundle_rejects_equal_value_wrong_manifest_numeric_type(
+    tmp_path, path, substitute, diagnostic
+):
+    root = _write_bundle(tmp_path / "bundle", _rows())
+    manifest_path = root / "annotator_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    parent = manifest
+    for key in path[:-1]:
+        parent = parent[key]
+    value = parent[path[-1]]
+    replacement = substitute(value)
+    # Ordinary Python equality would accept these substitutions.
+    assert replacement == value and type(replacement) is not type(value)
+    parent[path[-1]] = replacement
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    modified_pin = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match=diagnostic):
+        exporter.verify_annotator_bundle(
+            root, expected_manifest_sha256=modified_pin
+        )

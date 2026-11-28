@@ -26,7 +26,11 @@ from pathlib import Path
 
 from scripts import build_human_eval_packet as build
 from scripts import freeze_human_eval_ratings as freeze
-from scripts.verify_human_eval_packet import _read_unscored_template, verify_packet
+from scripts.verify_human_eval_packet import (
+    _contract_equal,
+    _read_unscored_template,
+    verify_packet,
+)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -563,7 +567,7 @@ def _verify_annotator_bundle_contents(
         "coordinator_artifacts_included": False,
     }
     for key, expected in expected_identity.items():
-        if manifest.get(key) != expected:
+        if not _contract_equal(manifest.get(key), expected):
             raise ValueError(
                 f"annotator manifest {key} mismatch: expected {expected!r}, got {manifest.get(key)!r}"
             )
@@ -571,14 +575,14 @@ def _verify_annotator_bundle_contents(
     if presentation_order not in PRESENTATION_ORDERS:
         raise ValueError("annotator manifest presentation order is invalid")
     expected_runtime = build.content_validator_runtime_contract()
-    if manifest.get("content_validator_runtime") != expected_runtime:
+    if not _contract_equal(manifest.get("content_validator_runtime"), expected_runtime):
         raise ValueError(
             "annotator manifest content validator runtime contract mismatch: "
             f"expected {expected_runtime!r}, got "
             f"{manifest.get('content_validator_runtime')!r}"
         )
     expected_validator = _content_validator_source_contract()
-    if manifest.get("content_validator") != expected_validator:
+    if not _contract_equal(manifest.get("content_validator"), expected_validator):
         raise ValueError(
             "annotator manifest content validator source contract mismatch: "
             f"expected {expected_validator!r}, got "
@@ -621,7 +625,7 @@ def _verify_annotator_bundle_contents(
             **_fingerprint(guide_bytes),
         },
     }
-    if artifacts != expected_artifacts:
+    if not _contract_equal(artifacts, expected_artifacts):
         raise ValueError("annotator manifest artifact fingerprint mismatch")
 
     packet_ids = [row["blind_id"].strip() for row in packet_rows]
