@@ -98,6 +98,56 @@ Generative AI assistance also identified the disclosure gap, inspected the curre
 
 These contributions do not establish recovery or authentication of original treatment reports, prospective automated-analysis preregistration, a causal effect of any treatment, or completed human evaluation. The [required reporting cover](MAIN_STUDY_REPORTING_COVER.md) governs the frozen automated results; the pilot remains diagnostic, retrospective sensitivity analyses remain exploratory, and genuine human ratings and agreement remain pending.
 
+### 2026-11-29 — AI-assisted recovery, provenance and scientific interpretation
+
+Ten additional contributions are identifiable from the assistance conversations
+and the immutable Git commit records inspected on November 29. This entry
+records assistant-led repository inspection, design, implementation,
+documentation and validation inspection under the author's instructions.
+It is **partial**, not a complete accounting of the intervening work since
+the prior entry, and not an attestation of independent human review.
+
+| Contribution | Commit evidence | Scope of assistance |
+| --- | --- | --- |
+| Bounded metadata-only archive discovery | [e2d83ecc](https://github.com/anupamking01/Ai-Researcher-Agent/commit/e2d83ecc8c0f3f11e21ddb9283bdf7df1f0069f8) | Recovery CLI, synthetic regression tests and instructions |
+| Extracted source candidate discovery | [644cc511](https://github.com/anupamking01/Ai-Researcher-Agent/commit/644cc511c3fed4b8fc74f5affef329c835a54ef4) | Frozen-input run-ID derivation, discovery code and tests |
+| Distinct target coverage | [efa3d43a](https://github.com/anupamking01/Ai-Researcher-Agent/commit/efa3d43a355fe08e0a04d70c403cb953e7b8e9fd) | Receipt accounting and duplicate-copy regressions |
+| Independent discovery CI | [e9e0bb1b](https://github.com/anupamking01/Ai-Researcher-Agent/commit/e9e0bb1b59bc2743eb90250a0fb1b762977eccd7) | Offline workflow scope and contract tests |
+| Relocated trace discovery | [7caaaf04](https://github.com/anupamking01/Ai-Researcher-Agent/commit/7caaaf04d6060182cfb07743b20347291825e9df) | Weaker filename hints separated from exact-suffix evidence |
+| Co-located report/trace coverage | [39ee11e8](https://github.com/anupamking01/Ai-Researcher-Agent/commit/39ee11e80f9959b1679d1793c9bb3d8efd85f09c) | Per-backup layout accounting, tests and limitations |
+| Automated-run lineage integrity | [9b5b2313](https://github.com/anupamking01/Ai-Researcher-Agent/commit/9b5b23134e7bb0d82c424315923e877f7d7e4418) | Captured CSV byte binding to manifest pins and substitution tests |
+| Backup search scope and changes | [c563c549](https://github.com/anupamking01/Ai-Researcher-Agent/commit/c563c549c17e0a53006cca6dca410a07fab014bf) | Directory consistency checks, tests and receipt limitations |
+| Incomplete-search frontier | [bc7e8902](https://github.com/anupamking01/Ai-Researcher-Agent/commit/bc7e8902d42a612f461e729ae288e261ee3a39ab) | Unfinished scope accounting, synthetic tests and instructions |
+| Historical measurement comparability | [8469b344](https://github.com/anupamking01/Ai-Researcher-Agent/commit/8469b34486d745218a752b56a22381b0cf548add) | README interpretation of evaluator recovery and claim-level versus report-level validation, regression assertions |
+
+The commit messages, changed paths and diff excerpts were checked against the
+assistance records. At the last listed revision, all 18 listed pull-request
+workflows completed successfully, including the full tests workflow
+([run 46284163312](https://github.com/anupamking01/Ai-Researcher-Agent/actions/runs/46284163312))
+and dedicated human-evaluation packet regression workflow
+([run 46284163306](https://github.com/anupamking01/Ai-Researcher-Agent/actions/runs/46284163306)).
+This is a hosted CI observation at that revision; it is not proof that every
+test ran locally, that all operating systems were tested, or that a human
+independently reviewed the changes.
+
+**Review priorities before submission:** The author should inspect the
+actual recovery CLI and its synthetic regression cases, distinguish
+metadata-only discovery from historical authentication, review the exact-byte
+lineage binding and its threat-model limits, and independently check the
+measurement-comparability language against the historical evaluator source
+and frozen summary. Preserve corrections and unresolved review items with
+the reviewed commit IDs and validation receipts. Do not infer approval
+from automated Git authorship or passing CI. No completed author review
+is asserted here; the broader disclosure reconciliation remains open.
+
+The original two source-bearing Actions artifact inventories were empty
+at this inspection. These contributions produced no genuine human ratings
+and did not establish original-source authentication. The diagnostic pilot,
+qualified post-collection automated primary analysis, exploratory sensitivities,
+and pending human validation remain distinct. This disclosure adds no new
+scientific results. Generative AI also drafted this disclosure update
+and the reviewer-map pointer to it.
+
 ## Rules for future entries
 
 Add a dated entry whenever generative AI materially assists with any of the following:

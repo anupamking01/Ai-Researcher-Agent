@@ -127,6 +127,7 @@ A reviewer should be able to trace the project from question → treatment → e
 | Artifact | Role |
 |---|---|
 | **[paper/RESEARCH_PROTOCOL.md](paper/RESEARCH_PROTOCOL.md)** | Research question, hypotheses, budget principles, threats to validity |
+| **[paper/AI_ASSISTANCE_LOG.md](paper/AI_ASSISTANCE_LOG.md)** | Partial AI-assistance disclosure, commit evidence and outstanding independent author review |
 | **[docs/MAIN_STUDY_PROTOCOL_SCOPE.md](docs/MAIN_STUDY_PROTOCOL_SCOPE.md)** | Original protocol versus realized factor coverage and human-measurement scope |
 | **[paper/PILOT_RESULTS.md](paper/PILOT_RESULTS.md)** | Canonical diagnostic pilot and caveats |
 | **[paper/ANALYSIS_PLAN.md](paper/ANALYSIS_PLAN.md)** | Exact paired statistical plan, committed after treatment and evaluator recovery; not prospectively precollection-preregistered |
