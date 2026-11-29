@@ -46,6 +46,38 @@ def _published_extracted_targets() -> dict[tuple[str, str], str]:
     return targets
 
 
+def _layout_coverage(extracted: list[dict], expected: dict[tuple[str, str], str]) -> list[dict]:
+    """Group exact historical relative layouts without merging backup roots."""
+    expected_traces = {suffix[1][:-5] for suffix, kind in expected.items()
+                       if kind == "trace"}
+    expected_reports = {suffix[0] for suffix, kind in expected.items()
+                        if kind == "report"}
+    expected_pairs = expected_traces & expected_reports
+    roots = {}
+    for row in extracted:
+        parts = row["path"].split("/")
+        if row["kind"] == "trace":
+            if len(parts) < 3 or parts[-3] != "experiment_traces":
+                continue
+            prefix, run_id = parts[:-3], parts[-1][:-5]
+        else:
+            prefix, run_id = parts[:-2], parts[-2]
+        root = "/".join(prefix) or "."
+        groups = roots.setdefault(root, {"trace": set(), "report": set()})
+        groups[row["kind"]].add(run_id)
+    return [
+        {"relative_output_root": root,
+         "observed_trace_count": len(groups["trace"]),
+         "observed_report_count": len(groups["report"]),
+         "observed_pair_count": len(groups["trace"] & groups["report"] & expected_pairs),
+         "expected_pair_count": len(expected_pairs),
+         "unpaired_trace_run_ids": sorted(groups["trace"] - groups["report"]),
+         "unpaired_report_run_ids": sorted(groups["report"] - groups["trace"]),
+         "observed_pair_run_ids": sorted(groups["trace"] & groups["report"] & expected_pairs)}
+        for root, groups in sorted(roots.items())
+    ]
+
+
 def discover(
     root: Path, max_entries: int = DEFAULT_ENTRIES, *,
     extracted_targets: dict[tuple[str, str], str] | None = None,
@@ -126,7 +158,7 @@ def discover(
         except OSError as exc:
             errors.append({"path": directory.relative_to(root).as_posix(), "errno": exc.errno})
     receipt = {
-        "schema_version": 1 if extracted_targets is None else 4,
+        "schema_version": 1 if extracted_targets is None else 5,
         "started_utc": started,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "complete_within_scope": not limited and not errors,
@@ -154,6 +186,7 @@ def discover(
              "observed_copy_count": observed_suffixes[suffix]}
             for suffix, kind in sorted(extracted_targets.items())
         ]
+        receipt["extracted_layout_coverage"] = _layout_coverage(extracted, extracted_targets)
     return receipt
 
 

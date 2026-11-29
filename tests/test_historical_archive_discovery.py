@@ -99,7 +99,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
             patch("builtins.open", side_effect=AssertionError("content read")):
         result = discover(tmp_path, extracted_targets=targets)
     assert result["complete_within_scope"]
-    assert result["schema_version"] == 4
+    assert result["schema_version"] == 5
     assert result["extracted_expected_suffix_count"] == 2
     assert result["extracted_candidates"] == [
         {"path": "copy1/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
@@ -121,6 +121,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
     assert "extracted_target_coverage" not in default
     assert "extracted_observed_suffix_count" not in default
     assert "relocated_trace_candidates" not in default
+    assert "extracted_layout_coverage" not in default
 
 
 def test_duplicate_copies_cannot_hide_missing_historical_targets(tmp_path):
@@ -216,3 +217,56 @@ def test_exact_trace_is_not_also_a_relocated_candidate(tmp_path):
     result = discover(tmp_path, extracted_targets={("D3", "run-a.json"): "trace"})
     assert result["extracted_observed_suffix_count"] == 1
     assert result["relocated_trace_candidates"] == []
+
+
+def test_layout_coverage_does_not_combine_separate_backup_roots(tmp_path):
+    targets = {("D3", "run-a.json"): "trace",
+               ("run-a", "research_report.md"): "report",
+               ("D6", "run-b.json"): "trace",
+               ("run-b", "research_report.md"): "report"}
+    for name in ("backup1/experiment_traces/D3/run-a.json",
+                 "backup1/run-a/research_report.md",
+                 "backup1/experiment_traces/D6/run-b.json",
+                 "backup2/run-b/research_report.md",
+                 "flat/D6/run-b.json",
+                 "relocated/run-b.json"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    result = discover(tmp_path, extracted_targets=targets)
+    assert result["complete_within_scope"]
+    assert result["extracted_observed_suffix_count"] == 4
+    assert result["extracted_layout_coverage"] == [
+        {"relative_output_root": "backup1",
+         "observed_trace_count": 2, "observed_report_count": 1,
+         "observed_pair_count": 1, "expected_pair_count": 2,
+         "unpaired_trace_run_ids": ["run-b"], "unpaired_report_run_ids": [],
+         "observed_pair_run_ids": ["run-a"]},
+        {"relative_output_root": "backup2",
+         "observed_trace_count": 0, "observed_report_count": 1,
+         "observed_pair_count": 0, "expected_pair_count": 2,
+         "unpaired_trace_run_ids": [], "unpaired_report_run_ids": ["run-b"],
+         "observed_pair_run_ids": []},
+    ]
+
+
+def test_layout_coverage_includes_scan_root_and_preserves_duplicate_layouts(tmp_path):
+    targets = {("D3", "run-a.json"): "trace",
+               ("run-a", "research_report.md"): "report"}
+    for prefix in (tmp_path, tmp_path / "nested" / "outputs"):
+        for name in ("experiment_traces/D3/run-a.json", "run-a/research_report.md"):
+            path = prefix / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    with patch.object(Path, "open", side_effect=AssertionError("content read")), \
+            patch("builtins.open", side_effect=AssertionError("content read")):
+        result = discover(tmp_path, extracted_targets=targets)
+    assert result["extracted_observed_suffix_count"] == 2
+    assert result["extracted_layout_coverage"] == [
+        {"relative_output_root": root,
+         "observed_trace_count": 1, "observed_report_count": 1,
+         "observed_pair_count": 1, "expected_pair_count": 1,
+         "unpaired_trace_run_ids": [], "unpaired_report_run_ids": [],
+         "observed_pair_run_ids": ["run-a"]}
+        for root in (".", "nested/outputs")
+    ]

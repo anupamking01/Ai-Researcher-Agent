@@ -1094,7 +1094,7 @@ historical run IDs. It then searches for ordinary files with the exact
 case-sensitive two-component suffixes `<variant>/<run-id>.json` and
 `<run-id>/research_report.md`, at any nesting depth. The same traversal and
 entry budget apply; every matching copy is retained, not just the first.
-The optional extracted-mode receipt now uses schema v4: it retains the
+The optional extracted-mode receipt now uses schema v5: it retains the
 v2 fields `extracted_expected_suffix_count` (80 for the published study)
 and `extracted_candidates` (relative path, size and trace/report kind).
 It also records `extracted_observed_suffix_count` (distinct expected
@@ -1115,6 +1115,26 @@ A zero count means **not observed in the scanned scope**, not absent from
 other backups or unvisited paths, especially when
 `complete_within_scope` is false. Even 80/80 distinct suffixes does not
 establish coherent report/trace pairs, byte identity, or authenticity.
+
+The v5 receipt adds `extracted_layout_coverage`: a separate inventory per
+candidate output root matching the original upload layout
+`experiment_traces/<variant>/<run-id>.json` and `<run-id>/research_report.md`
+(see the pinned September 11 workflow's Upload study artifacts step).
+The root is relative to the scanned directory (`.` for that directory).
+Each row counts observed trace/report identities and co-located run-ID pairs,
+and lists paired and unpaired observed run IDs. Compare the observed IDs
+against the complete expected target inventory above for missing pairs.
+Only observed IDs are repeated per root, keeping receipt size proportional
+to the observed candidates rather than to roots times expected runs. Roots are
+never combined; an exact two-component trace suffix outside
+`experiment_traces` and relocated trace hints remain in the broader candidate
+inventory but do not count toward original-layout pairing. This lets a
+custodian identify promising intact backup layouts without constructing a
+synthetic matrix from different copies. Even 40/40 co-located pairs is only
+path-layout concordance, not a coherent historical snapshot or authenticated
+bytes. A partial scan may undercount any root; do not discard other copies,
+select a preferred archive by results, or use these counts as a release gate.
+
 A failed frozen-input check exits before the backup scan, rather than
 asserting unverified run identities. The default ZIP-only search retains
 schema v1. The search reads the repository's pinned
