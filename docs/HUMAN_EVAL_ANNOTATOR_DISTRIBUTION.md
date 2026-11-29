@@ -29,29 +29,30 @@ included.
 
 ## Recommended workflow
 
-After building the coordinator packet and before sending anything to annotators:
+For the genuine 40-report study, follow the
+[automated-to-human handoff procedure](HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md#procedure)
+first. It distinguishes historical source recovery from first-time prospective
+packet preparation and requires independent manifest pins. A standalone
+export or local `--verify-only` PASS is not permission to release reports.
 
-    python scripts/verify_human_eval_packet.py
-
-Then create a fresh distribution directory:
-
-    python scripts/export_human_eval_annotator_bundle.py \
-      --output-root outputs/human_eval/annotator-bundle-v1
-
-Verify it again immediately before distribution:
-
-    python scripts/export_human_eval_annotator_bundle.py \
-      --output-root outputs/human_eval/annotator-bundle-v1 \
-      --verify-only
-
-Distribute the contents of that directory, not the coordinator packet root.
+Use the [counterbalanced coordinator procedure](HUMAN_EVAL_COUNTERBALANCED_HANDOFF_GATE.md#reproducible-coordinator-procedure)
+to prepare canonical and reverse bundles from the **same** verified and
+independently pinned packet. After the joint source gate and eligibility/
+consent checks pass, verify the actual delivery copy against the approved
+digest for its assigned order, and release only that bundle to its assigned
+eligible rater. Never distribute the coordinator packet root or both orders
+to one rater. This single-bundle exporter remains usable for offline
+diagnostics; a single successful export does not establish the intended
+counterbalanced human study.
 
 Before a completed CSV is accepted for the multi-rater freeze, either the
-annotator or coordinator can run a treatment-blind submission preflight:
+annotator or coordinator can run a treatment-blind submission preflight
+against the actual assigned bundle (canonical shown here; use the reverse
+bundle for its assigned rater):
 
     python -m scripts.freeze_human_eval_ratings \
       completed-annotator.csv \
-      --preflight-bundle outputs/human_eval/annotator-bundle-v1
+      --preflight-bundle outputs/human_eval/annotator-canonical-v1
 
 This read-only mode verifies one captured distribution-bundle revision, then
 parses exactly one completed CSV with the same frozen schema, score, note,
@@ -215,12 +216,18 @@ reports success, using the same captured coordinator revision that supplied the
 published bytes. The command fails if a coherently replaced packet or template
 is present when the completed output is snapshotted.
 
-Before distribution, the coordinator should therefore also run:
+For a component diagnostic, the coordinator can verify an assigned order
+against its source. The CLI requires the explicit presentation order
+(canonical shown; use reverse for the reverse bundle):
 
-    python scripts/export_human_eval_annotator_bundle.py \
+    python -m scripts.export_human_eval_annotator_bundle \
       --packet-root outputs/human_eval \
-      --output-root outputs/human_eval/annotator-bundle-v1 \
+      --output-root outputs/human_eval/annotator-canonical-v1 \
+      --presentation-order canonical \
       --verify-against-source
+
+This component diagnostic does not replace the joint two-order gate or the
+independently pinned actual-delivery verification described above.
 
 This stronger mode captures the coordinator packet and annotator bundle once,
 verifies the captured coordinator packet with the existing provenance gate,

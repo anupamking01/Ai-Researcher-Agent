@@ -2,7 +2,7 @@
 
 **Status:** Optional read-only pre-distribution gate, before any human scores.
 This does not alter the frozen human rubric, assignment, treatments,
-confirmatory results, exploratory analyses, or statistical hypotheses.
+frozen post-collection automated results, exploratory analyses, or statistical hypotheses.
 
 ## Why the joint check is needed
 
@@ -39,14 +39,79 @@ second is being checked.
 
 ## Procedure
 
-Recover the original 40 treatment traces, Markdown reports, original
-coordinator packet, both counterbalanced distribution directories, original
-treatment and evaluator CSVs, and their retained archival input manifest.
-Do **not** rerun treatments, alter reports, reselect samples, or reconstruct
-the archival hashes from changed evidence.
+### Distinguish historical source recovery from prospective packet preparation
 
-Before distribution, obtain the two independently retained **file-byte**
-SHA-256 hashes from the original restricted archival records:
+The original 40 treatment traces and their associated Markdown reports are
+historical experimental evidence. Recover and independently authenticate those
+bytes, the original treatment and evaluator CSVs, and their retained archival
+input manifest first, using the [archive recovery guide](HUMAN_EVAL_ARCHIVE_RECOVERY.md).
+Do **not** rerun treatments, alter reports, reselect samples, or reconstruct
+historical archival hashes from changed evidence. A provider ZIP digest or the
+published automated-input aggregate alone does not authenticate original reports.
+
+The coordinator packet and distributions are measurement materials for the
+still-pending human study. Their provenance must be handled separately:
+
+| Evidence state | Permitted next step |
+| --- | --- |
+| Original reports/traces or independent historical authentication missing | Stop; no packet preparation or report release for the genuine study. |
+| A coordinator packet was already prepared and its independent manifest pin is available | Recover and verify that exact packet, with both existing distribution bundles if present. |
+| A packet existed but its bytes/pin are missing, or prior report access or scoring is uncertain | Stop and investigate; absence of files is not proof that a packet never existed. Do not silently reblind, re-pin, or discard prior submissions. Resolve any deviation under the frozen assignment plan and private-seed addendum. |
+| Historical sources authenticated and the responsible investigator establishes that no prior packet or rating collection occurred | Prepare the first prospective packet and pin it independently before preparing or releasing its two distributions. Record the actual preparation date and evidence references; do not describe the new packet as a recovered September artifact. |
+
+For the last case only, the following is a private, **create-only** preparation
+sequence. Run it from a provenance-compatible research checkout containing
+the authenticated historical evidence in the builder's expected layout:
+`outputs/experiment_traces/<variant>/<run-id>.json` and
+`outputs/<run-id>/research_report.md`, together with the original frozen
+task manifest and evaluator CSV. The builder resolves recorded report paths
+relative to the trace root's checkout, so do not place only the traces under
+an unrelated root or rewrite trace paths to force a match. Keep the archival
+originals separately; use unchanged working copies. Restrict access to this
+checkout and the destination. Do not run the following commands in public CI,
+publish the coordinator directory, or use an explicit public seed.
+
+```bash
+python -m scripts.build_human_eval_packet \
+  --trace-root outputs/experiment_traces \
+  --output-root outputs/human_eval \
+  --task-manifest experiments/main_budget_tasks.json
+python -m scripts.verify_human_eval_packet \
+  --output-root outputs/human_eval \
+  --task-manifest experiments/main_budget_tasks.json \
+  --repo-root .
+```
+
+The production builder generates a private seed and does not accept an
+existing packet destination. If either step fails, stop and investigate
+without editing source reports or selecting an alternative packet for
+favorable content. Preserve any failed or superseded preparation records
+privately. A builder/verifier PASS is not independent source authentication.
+
+After successful verification, obtain the SHA-256 of the exact newly created
+`outputs/human_eval/manifest.json` bytes and record it in a separately
+controlled, dated provenance record **before** export (with the investigator's
+documented source-authentication decision, checkout identity, and the
+historical research-manifest pin). A hash stored only beside the editable
+packet is not independent custody. This is a prospective coordinator-manifest
+pin, not evidence of a historical coordinator packet or of past secrecy.
+Never disclose the manifest, seed, or key to annotators.
+
+Then follow the two create-only exports in the
+[counterbalanced handoff procedure](HUMAN_EVAL_COUNTERBALANCED_HANDOFF_GATE.md#reproducible-coordinator-procedure),
+using the same pinned packet for both. If an existing authenticated packet
+has an absent distribution, prepare the missing order only after establishing
+its custody and prior exposure status; verify any existing order rather than
+overwriting it. No delivery is authorized yet.
+
+### Joint verification before release
+
+Obtain the two independently retained **file-byte** SHA-256 values: the
+historical research-manifest pin from restricted archival evidence, and the
+coordinator-manifest pin from its independent preparation record (historical
+if an existing packet was recovered, prospective if prepared for the first
+time as above). Do not compute either expected digest from an untrusted
+candidate just to make the following check pass:
 
 ```bash
 python -m scripts.verify_human_eval_automated_handoff \
@@ -126,8 +191,8 @@ content changes but not an ABA mutation that reverts to the original bytes,
 unobserved modifications to individual source traces/reports between the two
 component verifiers, or later changes after the verification receipt.
 
-This is not a human-evaluation result. The diagnostic pilot, frozen automated
-confirmatory inference, exploratory analyses, and any future independently
+This is not a human-evaluation result. The diagnostic pilot, qualified frozen post-collection automated
+inference, exploratory analyses, and any future independently
 collected and frozen human ratings remain distinct. Genuine two-rater blinded
 scores on all 40 reports, provenance/attestation freeze, inter-annotator
 agreement, and automated–human reconciliation are still outstanding.
