@@ -264,6 +264,7 @@ def verify_automated_handoff(
             ("packet_sha256", "packet.jsonl"),
             ("ratings_template_sha256", "ratings_template.csv"),
             ("annotator_guide_sha256", "annotator_instructions.md"),
+            ("annotator_manifest_sha256", "annotator_manifest.json"),
         ):
             if bundle.get(field) != initial[f"{order} {artifact}"]:
                 raise ValueError(

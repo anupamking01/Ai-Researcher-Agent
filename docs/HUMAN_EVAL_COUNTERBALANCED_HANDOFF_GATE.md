@@ -136,8 +136,8 @@ The read-only command fails on missing/extra/mutated distribution artifacts,
 inconsistent source bindings, missing external pin, duplicate same-path
 bundles, wrong presentation order, or an unexpected report count (40 by default).
 It emits a coordinator-only JSON receipt containing only the verified source
-manifest digest, report count, order labels, and digests of the three
-annotator-visible files per bundle. It neither persists a new directory nor
+manifest digest, report count, order labels, and digests of all four
+annotator-visible files per bundle (including the exact distribution manifest). It neither persists a new directory nor
 contacts anyone. Retain that receipt *outside* annotator-facing bundles.
 
 Assign each of the two bundles to a different **independently eligible** blinded
@@ -198,3 +198,20 @@ or evidence of human rating collection. Synthetic regressions cover changes
 after the second audit, a same-byte task-manifest replacement between audits,
 and a permission change during the final bundle check. No frozen evidence or
 rubric is changed.
+
+
+## Exact distribution-manifest continuity
+
+The paired receipt now includes each order's `annotator_manifest_sha256`.
+All four component-reported artifact digests must match the pair-wide captured
+bytes, not just the three payload digests. The automated-to-human composite
+checks this fourth digest against its own initial snapshot, and the submission
+pair requires the retained preflight's manifest digest to match its order's
+verified handoff digest. Missing or inconsistent manifest claims fail closed.
+This closes a receipt composition gap even when the packet, template and guide
+are unchanged. The additive field is required by the current in-process
+consumers; regenerate a local diagnostic receipt from unchanged evidence if
+needed, rather than inventing a digest for an old receipt. Independently retain
+the original approved manifest pin before delivery; these checks do not prove
+actual receipt by a person, historical archive authentication, independence,
+or human ratings. No frozen outcomes or scoring procedures are altered.

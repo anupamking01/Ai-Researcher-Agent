@@ -261,8 +261,12 @@ def verify_counterbalanced_submission_pair(
                 raise ValueError(f"{order} submission receipt is not for the assigned presentation order")
             if type(verified.get("n_reports")) is not int or verified["n_reports"] != expected_n_reports:
                 raise ValueError(f"{order} submission does not cover the pinned report count")
-            for key in ("packet_sha256", "ratings_template_sha256", "annotator_guide_sha256"):
-                if verified.get(key) != verified_handoff["bundles"][order][key]:
+            for key in (
+                "packet_sha256", "ratings_template_sha256", "annotator_guide_sha256",
+                "annotator_manifest_sha256",
+            ):
+                expected = verified_handoff["bundles"][order].get(key)
+                if expected is None or verified.get(key) != expected:
                     raise ValueError(f"{order} submission does not bind to the verified counterbalanced handoff: {key}")
             identity = freeze._annotator_identity_key(verified["annotator_id"])
             if identity in identity_keys:

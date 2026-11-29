@@ -404,6 +404,7 @@ def test_canonical_receipt_records_both_independent_source_checks(
                         ("packet_sha256", "packet.jsonl"),
                         ("ratings_template_sha256", "ratings_template.csv"),
                         ("annotator_guide_sha256", "annotator_instructions.md"),
+                        ("annotator_manifest_sha256", "annotator_manifest.json"),
                     )
                 }
                 for order, root_key in (
@@ -505,7 +506,10 @@ def test_composite_rejects_inconsistent_component_identity_or_attestation(
 @pytest.mark.parametrize(("order", "field"), [
     (order, field)
     for order in ("canonical", "reverse")
-    for field in ("packet_sha256", "ratings_template_sha256", "annotator_guide_sha256")
+    for field in (
+        "packet_sha256", "ratings_template_sha256", "annotator_guide_sha256",
+        "annotator_manifest_sha256",
+    )
 ])
 def test_composite_rejects_bundle_digest_claim_not_matching_captured_bytes(
     case, monkeypatch, order, field,

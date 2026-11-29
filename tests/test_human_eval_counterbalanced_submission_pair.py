@@ -364,3 +364,21 @@ def test_coordinator_secret_same_bytes_inode_swap_fails(case, monkeypatch):
     monkeypatch.setattr(pair.preflight, "verify_preflight_receipt", swap_secret)
     with pytest.raises(ValueError, match=r"coordinator (?:root|blinding_key.csv) changed during pair verification"):
         pair.verify_counterbalanced_submission_pair(**case)
+
+
+@pytest.mark.parametrize("order", ["canonical", "reverse"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_submission_must_match_exact_handoff_manifest(case, monkeypatch, order, missing):
+    actual = pair.handoff.verify_counterbalanced_handoff
+
+    def altered(**kwargs):
+        receipt = actual(**kwargs)
+        if missing:
+            receipt["bundles"][order].pop("annotator_manifest_sha256")
+        else:
+            receipt["bundles"][order]["annotator_manifest_sha256"] = "0" * 64
+        return receipt
+
+    monkeypatch.setattr(pair.handoff, "verify_counterbalanced_handoff", altered)
+    with pytest.raises(ValueError, match=f"{order} submission.*annotator_manifest_sha256"):
+        pair.verify_counterbalanced_submission_pair(**case)

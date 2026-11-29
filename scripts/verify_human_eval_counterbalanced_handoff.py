@@ -190,6 +190,14 @@ def verify_counterbalanced_handoff(
             raise ValueError(f"{order} bundle does not match the independently pinned coordinator manifest")
         if type(receipt.get("n_reports")) is not int or receipt["n_reports"] != expected_n_reports:
             raise ValueError(f"{order} bundle does not cover the expected report count")
+        for field, name in (
+            ("packet_sha256", "packet.jsonl"),
+            ("ratings_template_sha256", "ratings_template.csv"),
+            ("annotator_guide_sha256", "annotator_instructions.md"),
+            ("annotator_manifest_sha256", "annotator_manifest.json"),
+        ):
+            if receipt.get(field) != pair_sources[order][2][name]:
+                raise ValueError(f"{order} {field} does not match captured bundle bytes")
     if receipts["canonical"]["annotator_guide_sha256"] != receipts["reverse"]["annotator_guide_sha256"]:
         raise ValueError("counterbalanced annotator guides do not match")
 
@@ -214,6 +222,7 @@ def verify_counterbalanced_handoff(
         "bundles": {
             order: {
                 "packet_sha256": receipt["packet_sha256"],
+                "annotator_manifest_sha256": receipt["annotator_manifest_sha256"],
                 "ratings_template_sha256": receipt["ratings_template_sha256"],
                 "annotator_guide_sha256": receipt["annotator_guide_sha256"],
             }

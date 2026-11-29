@@ -69,6 +69,11 @@ def test_valid_pair_emits_only_source_bound_distribution_receipt(case):
     assert receipt["status"] == "human_eval_counterbalanced_handoff_verified"
     assert receipt["n_reports"] == 8
     assert receipt["presentation_orders"] == ["canonical", "reverse"]
+    for order in ("canonical", "reverse"):
+        path = case[f"{order}_root"] / "annotator_manifest.json"
+        assert receipt["bundles"][order]["annotator_manifest_sha256"] == (
+            hashlib.sha256(path.read_bytes()).hexdigest()
+        )
     assert receipt["bundles"]["canonical"]["packet_sha256"] != receipt["bundles"]["reverse"]["packet_sha256"]
     assert receipt["bundles"]["canonical"]["annotator_guide_sha256"] == receipt["bundles"]["reverse"]["annotator_guide_sha256"]
     assert not any(secret in json.dumps(receipt) for secret in ("blinding_key", "variant_id", "run_id", "annotator_id", "correctness_1_5"))
@@ -279,4 +284,23 @@ def test_coordinator_permissions_changed_during_final_bundle_check_fails(case, m
 
     monkeypatch.setattr(handoff, "_require_bundle_pair_sources_unchanged", expose_after_bundle_recheck)
     with pytest.raises(ValueError, match="coordinator blinding_key.csv changed during source-bound"):
+        handoff.verify_counterbalanced_handoff(**case)
+
+
+@pytest.mark.parametrize("order", ["canonical", "reverse"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_pair_rejects_incorrect_component_manifest_digest(case, monkeypatch, order, missing):
+    actual = exporter.verify_annotator_bundle_against_source
+
+    def altered(**kwargs):
+        receipt = actual(**kwargs)
+        if kwargs["expected_presentation_order"] == order:
+            if missing:
+                receipt.pop("annotator_manifest_sha256")
+            else:
+                receipt["annotator_manifest_sha256"] = "0" * 64
+        return receipt
+
+    monkeypatch.setattr(exporter, "verify_annotator_bundle_against_source", altered)
+    with pytest.raises(ValueError, match=f"{order} annotator_manifest_sha256"):
         handoff.verify_counterbalanced_handoff(**case)
