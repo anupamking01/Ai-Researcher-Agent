@@ -1057,6 +1057,36 @@ ZIP lengths above enable discovery even if a download was renamed or lost
 its `.zip` extension. Also search the recorded names without requiring the
 exact length, since an archive might have been repackaged.
 
+A bounded Python alternative is available for custodians without GNU find.
+From the research checkout, on a quiescent authorized backup tree, run:
+
+```bash
+python -m scripts.discover_historical_archive_candidates --root /absolute/path/to/authorized/backup --max-entries 25000 > /absolute/path/to/private/work/discovery.json
+```
+
+Use a private output location outside the search tree (restrict access before
+redirecting stdout). On Windows, substitute an absolute drive-qualified
+directory and a private output file; the scanner excludes reparse points
+as well as symbolic links. The synthetic regression suite runs on Linux;
+Windows execution has not been independently validated.
+
+The standard-library scanner reuses the historical name and size constants
+rather than duplicating the pins. It records relative paths, observed sizes,
+role-specific match reasons, UTC scan times, exclusion counts, scan errors
+and a bounded entry count. The budget defaults to 25,000 entries with a
+100,000 maximum. Exit 2 and a partial JSON receipt indicate an observed
+scan error or exhausted entry budget; split a large backup into separately
+recorded authorized subtrees. An invalid root fails before a receipt is
+created. Entry enumeration order is filesystem-dependent when truncated.
+Keep the exact root, custodian, backup version, command and exit status
+with the private receipt; do not commit filenames or backup inventories.
+Exclusions remain exclusions even for a complete-within-scope scan.
+The scanner does not open file contents or establish historical custody,
+and is not race-safe containment for a live or adversarial tree. Use a
+stable snapshot and the explicit ZIP triage below; a name or size match
+is only a candidate, never an authenticated archive or human-evaluation
+release decision.
+
 On a Linux host with GNU `find`, Bash, and a locally mounted backup, the
 following is a **metadata-only discovery step**. Set both absolute directories
 to real, authorized, nonsymlink directories; choose a private writable
