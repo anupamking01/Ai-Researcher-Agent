@@ -73,6 +73,22 @@ p-value. Cite them as methodologically qualified calculations, not as
 randomized causal evidence or independently preregistered confirmation. See
 the [exact design-rank audit](../docs/MAIN_STUDY_DESIGN_IDENTIFIABILITY.md).
 
+## Limits of nonsignificance and descriptive dominance (30 November 2026)
+
+All three designated primary contrasts in the unchanged historical report
+have Holm-adjusted p-values of 1.0000, and all three paired-bootstrap 95%
+intervals span zero. **Nonsignificance is not evidence of equivalence or
+noninferiority.** No equivalence or noninferiority margin or test was
+specified in the frozen analysis plan. In particular, the P6V minus P6
+strict-support interval of [-0.2958, 0.0792] does not rule out substantial
+differences in either direction on the measured rate scale. Negative point
+estimates do not identify causal harm from adding retrieval, planning or
+verification. D3's observed descriptive Pareto status does not establish
+statistical superiority, causal superiority or an optimal budget policy.
+The foregoing fixed-order, measurement-comparability, task-selection and
+historical-custody limitations still apply. These are automated strict-support
+results, not human-quality measurements. No new test or estimate is added.
+
 ## Measurement comparability and scope (27 November 2026)
 
 The common support measurement was intended to be separate from treatment

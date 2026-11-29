@@ -46,11 +46,13 @@ no files. The tool does not rerun a treatment, evaluator, or statistical test.
 
 The mandatory [reporting cover](../paper/MAIN_STUDY_REPORTING_COVER.md) is now
 checked against its **complete reviewed SHA-256**, not just a list of phrases.
-The revised 27 November cover bytes hash to
-`353522d2014187d24954c24f999973ac473829fff9dedc8f26aa9062b09ec57c`.
-This revision incorporates the arm-concentrated evaluator recovery, temporal
-eligibility, incomplete factorial coverage and human measurement-scope
-limitations directly into the mandatory reading copy. The historical output
+The revised 30 November 2026 cover bytes hash to
+`60ef2deb73ac5276739a5741c334a0777acf157449a1d46ab7e89d62cc369789`.
+This revision retains the 27 November measurement and scope qualifications
+and makes explicit that nonsignificance does not establish equivalence or
+noninferiority and descriptive Pareto status does not establish superiority.
+The prior 27 November cover pin was
+`353522d2014187d24954c24f999973ac473829fff9dedc8f26aa9062b09ec57c`. The historical output
 pins remain unchanged. Prior qualified exports must be verified against their
 own source checkout and cover pin, not the revised cover.
 This prevents a changed cover containing contradictory visible assertions or

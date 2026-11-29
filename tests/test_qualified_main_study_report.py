@@ -153,6 +153,8 @@ def test_retained_disclosure_phrases_cannot_mask_altered_cover(tmp_path, rewrite
     "actual cutoff compliance is unknown",
     "scheduled browse caps are not equal total compute",
     "claim-level classification accuracy",
+    "nonsignificance is not evidence of equivalence or noninferiority",
+    "no equivalence or noninferiority margin or test was specified",
 ])
 def test_measurement_scope_qualification_is_required_before_export(tmp_path, phrase):
     root = _checkout(tmp_path)
