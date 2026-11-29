@@ -48,6 +48,18 @@ class ReadmeResearchClaimsTest(unittest.TestCase):
         self.assertIn("would not by themselves establish claim-level classification accuracy", outcomes)
         self.assertIn("docs/HISTORICAL_COMMON_EVALUATOR_SOURCE_POLICY.md", outcomes)
 
+    def test_nonsignificance_does_not_establish_equivalence(self):
+        outcomes = section(self.doc, "## What is measured", "## Human evaluation")
+        frozen = (README.parent / "paper" / "MAIN_STUDY_INFERENCE.md").read_text(encoding="utf-8")
+        verification = frozen.split("### P6V_minus_P6_verification", 1)[1].split("## Cost-quality Pareto view", 1)[0]
+        self.assertEqual(frozen.count("Holm-adjusted p across the three primary contrasts: 1.0000"), 3)
+        self.assertIn("Paired-bootstrap 95% CI: [-0.2958, 0.0792]", verification)
+        self.assertIn("paired-bootstrap 95% intervals that each span zero", outcomes)
+        self.assertIn("Nonsignificance is not evidence of equivalence or noninferiority", outcomes)
+        self.assertIn("[-0.2958, 0.0792]", outcomes)
+        self.assertIn("No equivalence or noninferiority margin or test was specified", outcomes)
+        self.assertIn("not human-quality results", outcomes)
+
     def test_postcollection_freeze_and_required_covers_are_discoverable(self):
         status = section(self.doc, "## Research status", "## Experimental design")
         map_text = section(self.doc, "## Reproducibility map", "## Core agent capabilities")

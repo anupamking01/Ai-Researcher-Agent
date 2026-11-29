@@ -91,6 +91,8 @@ The frozen automated analysis reports paired task-level mean/median differences,
 
 Because the task set is small, the project emphasizes **effect sizes, uncertainty, paired consistency, and transparent limitations** rather than binary significance claims.
 
+The [frozen report](paper/MAIN_STUDY_INFERENCE.md), read with its [mandatory qualification cover](paper/MAIN_STUDY_REPORTING_COVER.md), records Holm-adjusted p-values of 1.0000 for all three designated primary contrasts and paired-bootstrap 95% intervals that each span zero. **Nonsignificance is not evidence of equivalence or noninferiority.** For example, the P6V minus P6 strict-support interval is [-0.2958, 0.0792] on the rate scale (approximately -29.58 to +7.92 percentage points); the frozen calculation does not rule out substantial differences in either direction. No equivalence or noninferiority margin or test was specified in the frozen analysis plan. Neither the negative point estimates nor the descriptive cost-quality frontier establish a statistically or causally superior configuration. These are qualified automated measurements, not human-quality results.
+
 ## Human evaluation
 
 Automated evidence-support scoring cannot fully answer whether a report is useful, complete, well sourced, well reasoned, and readable. The repository therefore includes a blinded human-evaluation workflow with five 1–5 rubric dimensions:
