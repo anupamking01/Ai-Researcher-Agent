@@ -31,6 +31,23 @@ class ReadmeResearchClaimsTest(unittest.TestCase):
         self.assertIn("sign exchangeability has not been established", outcomes)
         self.assertNotIn("sign-flip/randomization p-values", outcomes)
 
+    def test_historical_measurement_comparability_is_not_overclaimed(self):
+        pipeline = section(self.doc, "## Research pipeline", "## What is measured")
+        outcomes = section(self.doc, "## What is measured", "## Human evaluation")
+        self.assertIn("three evaluator-only recovered cells, all in P6V", pipeline)
+        self.assertIn("main-02, main-08, main-10", pipeline)
+        self.assertIn("changed the empty-evidence input policy", pipeline)
+        self.assertIn("`zero_successful_sources` for P6V/main-10", pipeline)
+        self.assertIn("37 legacy status fields are unspecified", pipeline)
+        self.assertIn("do **not** establish identical evaluator policy", pipeline)
+        self.assertIn("direction or magnitude of bias", pipeline)
+        self.assertIn("docs/HISTORICAL_EVALUATOR_MEASUREMENT_PARTITION.md", pipeline)
+        self.assertIn("Do not exclude, replace or re-score", pipeline)
+        self.assertNotIn("same common post-hoc evaluator", pipeline)
+        self.assertIn("not independently established factual accuracy", outcomes)
+        self.assertIn("would not by themselves establish claim-level classification accuracy", outcomes)
+        self.assertIn("docs/HISTORICAL_COMMON_EVALUATOR_SOURCE_POLICY.md", outcomes)
+
     def test_postcollection_freeze_and_required_covers_are_discoverable(self):
         status = section(self.doc, "## Research status", "## Experimental design")
         map_text = section(self.doc, "## Reproducibility map", "## Core agent capabilities")

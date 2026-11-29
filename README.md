@@ -73,7 +73,7 @@ flowchart LR
     HANDOFF --> HUMAN[Eligible independent human raters]
 ```
 
-This separation matters. `P6V` may use verification as part of the treatment, but every compared report can still receive the **same common post-hoc evaluator**, avoiding a measurement advantage that exists only for one treatment.
+This separation matters. `P6V` uses verification as part of the treatment, while a separate post-hoc support measurement is intended for every compared report. However, the historical recovery workflow specifies 37 retained evaluator records and three evaluator-only recovered cells, all in P6V (main-02, main-08, main-10). The recovery revision changed the empty-evidence input policy; the frozen summary records `zero_successful_sources` for P6V/main-10, and the 37 legacy status fields are unspecified. Thus the historical measurements do **not** establish identical evaluator policy across all 40 cells. This arm-concentrated comparability limitation is especially relevant to P6V versus P6; neither actual provider inputs nor the direction or magnitude of bias are established. See the [source-to-summary measurement partition](docs/HISTORICAL_EVALUATOR_MEASUREMENT_PARTITION.md). Do not exclude, replace or re-score the recovered cells.
 
 ## What is measured
 
@@ -82,6 +82,8 @@ The primary automated outcome is **strict evidence support rate**:
 ```text
 supported claims / claims checked
 ```
+
+Strict support is the historical model's judgment against retrieved evidence, **not independently established factual accuracy**. The proposed five-dimension report-level human ratings, even when genuinely collected, would not by themselves establish claim-level classification accuracy of this evaluator. See the [historical evaluator source audit](docs/HISTORICAL_COMMON_EVALUATOR_SOURCE_POLICY.md) and [mandatory reporting cover](paper/MAIN_STUDY_REPORTING_COVER.md).
 
 Secondary measurements include broad support, unsupported/contradicted claims, successful sources, total tokens, model calls, latency, report length, and estimated treatment cost.
 
