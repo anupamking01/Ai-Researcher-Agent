@@ -3256,6 +3256,59 @@ def test_recovered_packet_must_link_blind_ids_to_captured_report_cells(
     assert receipt["treatments_rerun"] is False
 
 
+
+def test_pinned_coordinator_packet_must_be_the_packet_checked_against_sources(
+    tmp_path, monkeypatch,
+):
+    packet, kwargs = _complete_readiness_inventory(tmp_path, monkeypatch)
+    assert audit.audit_archive_readiness(**kwargs)["blockers"] == []
+
+    path = packet / "packet.jsonl"
+    rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    rows[0]["report_markdown"] = rows[0]["report_markdown"].replace(
+        "Synthetic", "Replacement", 1
+    )
+    replacement = "".join(
+        json.dumps(row, sort_keys=True) + "\n" for row in rows
+    ).encode("utf-8")
+    assert replacement != path.read_bytes()
+    manifest_path = packet / "manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    # The supplied pin already matches the alternate packet's manifest.
+    # The original-source table, key, seed and frozen outcomes are unchanged.
+    manifest["artifacts"]["packet"] = audit.packet_verifier._fingerprint(
+        replacement, path="packet.jsonl",
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    kwargs["coordinator_manifest_sha256"] = hashlib.sha256(
+        manifest_path.read_bytes()
+    ).hexdigest()
+
+    original = audit._candidate_packet_source_status
+
+    def substitute_after_linkage(*args, **kwargs):
+        result = original(*args, **kwargs)
+        assert result is None
+        path.write_bytes(replacement)
+        return result
+
+    monkeypatch.setattr(audit, "_candidate_packet_source_status", substitute_after_linkage)
+    receipt = audit.audit_archive_readiness(**kwargs)
+    assert receipt["trace_report_content"]["checked"] == 40
+    assert receipt["independent_pins"]["coordinator_manifest_file"] == (
+        "pin_matches_file_not_authenticated"
+    )
+    assert receipt["resources"]["candidate_coordinator_artifacts"] == (
+        "candidate_coordinator_source_linkage_fingerprint_mismatch"
+    )
+    assert receipt["blockers"] == ["candidate_coordinator_artifacts"]
+    assert receipt["status"] == "blocked"
+    assert "Replacement report" not in json.dumps(receipt)
+    assert receipt["handoff_verified"] is False
+    assert receipt["human_ratings_used"] is False
+    assert receipt["treatments_rerun"] is False
+
+
 @pytest.mark.parametrize("mutation,expected", [
     ("stale_key", "candidate_coordinator_artifact_fingerprint_mismatch"),
     ("stale_packet_digest", "candidate_coordinator_artifact_fingerprint_mismatch"),

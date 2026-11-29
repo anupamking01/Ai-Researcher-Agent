@@ -403,6 +403,7 @@ def _presentation_pair_status(sources: dict[str, Path], statuses: dict[str, str]
 
 def _candidate_packet_source_status(
     sources: dict[str, Path], report_digests: dict[tuple[str, str, str], str],
+    verified_artifacts: dict[str, dict],
 ) -> str | None:
     """Check blind-ID linkage to the reports captured by the matrix audit.
 
@@ -412,14 +413,15 @@ def _candidate_packet_source_status(
     seed, source-path fingerprints, or independent historical custody.
     """
     try:
-        packet = exporter._read_jsonl_packet(exporter._regular_bytes(
+        packet_bytes = exporter._regular_bytes(
             sources["coordinator/packet.jsonl"], label="candidate coordinator packet"
-        ))
+        )
+        key_bytes = exporter._regular_bytes(
+            sources["coordinator/blinding_key.csv"], label="candidate coordinator key"
+        )
+        packet = exporter._read_jsonl_packet(packet_bytes)
         key = packet_verifier._read_csv(
-            exporter._regular_bytes(
-                sources["coordinator/blinding_key.csv"], label="candidate coordinator key"
-            ),
-            fields=packet_verifier.KEY_FIELDS, label="candidate coordinator key",
+            key_bytes, fields=packet_verifier.KEY_FIELDS, label="candidate coordinator key",
         )
         by_blind = {row["blind_id"]: row for row in packet}
         if (
@@ -439,6 +441,13 @@ def _candidate_packet_source_status(
             observed = hashlib.sha256(blinded["report_markdown"].encode("utf-8")).hexdigest()
             if observed != report_digests[cell]:
                 return "candidate_blinded_report_content_mismatch"
+        # Preserve fingerprints of the exact bytes that passed source linkage,
+        # not a fresh pathname read. The later pinned-manifest audit must bind
+        # these same bytes before composing a zero-blocker receipt.
+        verified_artifacts.update({
+            "packet": packet_verifier._fingerprint(packet_bytes, path="packet.jsonl"),
+            "blinding_key": packet_verifier._fingerprint(key_bytes, path="blinding_key.csv"),
+        })
     except (OSError, ValueError, RecursionError):
         # Never echo key rows, report text, or parser diagnostics containing them.
         return "candidate_packet_source_unreadable_or_invalid"
@@ -448,6 +457,7 @@ def _candidate_packet_source_status(
 def _candidate_coordinator_artifact_status(
     sources: dict[str, Path], expected_pin: str,
     source_fingerprints: dict[tuple[str, str, str], dict],
+    verified_artifacts: dict[str, dict],
 ) -> str | None:
     """Bind the supplied manifest pin to coordinator and original source bytes.
 
@@ -496,6 +506,8 @@ def _candidate_coordinator_artifact_status(
                 return "candidate_coordinator_private_permissions_unsafe"
             if entry != packet_verifier._fingerprint(content, path=filename):
                 return "candidate_coordinator_artifact_fingerprint_mismatch"
+            if role in ("packet", "blinding_key") and entry != verified_artifacts.get(role):
+                return "candidate_coordinator_source_linkage_fingerprint_mismatch"
             if role == "blinding_key":
                 key_bytes = content
             elif role == "packet":
@@ -1948,8 +1960,11 @@ def audit_archive_readiness(
     # a different report or a wrong coordinator mapping. Compare only after
     # the preceding independent local checks pass; do not replace their
     # more specific diagnostics or expose the confidential mapping.
+    verified_artifacts: dict[str, dict] = {}
     if not gaps:
-        source_status = _candidate_packet_source_status(sources, report_digests)
+        source_status = _candidate_packet_source_status(
+            sources, report_digests, verified_artifacts
+        )
         if source_status is not None:
             resources["candidate_packet_source_linkage"] = source_status
             gaps.append("candidate_packet_source_linkage")
@@ -1959,7 +1974,7 @@ def audit_archive_readiness(
     # manifest after a path-only key edit or a reissued presentation pair.
     if not gaps:
         artifact_status = _candidate_coordinator_artifact_status(
-            sources, coordinator_manifest_sha256, source_fingerprints
+            sources, coordinator_manifest_sha256, source_fingerprints, verified_artifacts
         )
         if artifact_status is not None:
             resources["candidate_coordinator_artifacts"] = artifact_status

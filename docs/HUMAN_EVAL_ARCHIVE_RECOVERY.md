@@ -1,3 +1,21 @@
+## Coordinator source-linkage fingerprint continuity (29 November 2026)
+
+The archive-readiness audit checks blinded report text against the captured
+original report cells before comparing the coordinator artifacts with the
+supplied manifest pin. These two successful checks previously could refer
+to different packet or key bytes if a local file changed between them.
+The source-linkage check now retains fingerprints of the exact packet and
+key bytes it parsed, and the later pinned-artifact check requires those
+fingerprints to agree with its own verified artifact entries. A synthetic
+40-cell regression substitutes a same-word-count report after source
+linkage, with a supplied manifest pin already describing the replacement,
+and requires a categorical blocker rather than a zero-blocker receipt.
+
+This is local composition of source-linkage and manifest checks, not atomic
+filesystem custody, independent historical authentication, or permission to
+release study materials. No treatment, evaluator, frozen result, or human
+rating changes.
+
 ## Coordinator private-file permissions (28 November 2026)
 
 A matching manifest pin and matching artifact/source hashes do not establish
