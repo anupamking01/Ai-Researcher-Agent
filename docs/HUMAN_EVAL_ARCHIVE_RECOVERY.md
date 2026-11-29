@@ -1,3 +1,18 @@
+## Annotator distribution receipt-to-source continuity (29 November 2026)
+
+The final readiness inventory retains both standalone distribution verification
+receipts. Their packet and template SHA-256 values must match the exact
+canonical and reverse presentations derived from the later source-linked,
+pinned coordinator capture. A pair check followed by a locally rehashed,
+independently valid but substituted bundle must not compose a zero-blocker
+receipt. Synthetic regressions substitute a report between the final pair
+check and standalone audit in each presentation order.
+
+This is local fingerprint continuity across successful checks, not an
+atomic custody snapshot, independent historical authentication, or release
+authorization. The integrated source-pinned handoff remains mandatory; no
+treatment, frozen outcome, evaluator or human rating is changed.
+
 ## Coordinator source-linkage fingerprint continuity (29 November 2026)
 
 The archive-readiness audit checks blinded report text against the captured

@@ -458,6 +458,7 @@ def _candidate_coordinator_artifact_status(
     sources: dict[str, Path], expected_pin: str,
     source_fingerprints: dict[tuple[str, str, str], dict],
     verified_artifacts: dict[str, dict],
+    distribution_receipts: dict[str, dict],
 ) -> str | None:
     """Bind the supplied manifest pin to coordinator and original source bytes.
 
@@ -574,13 +575,32 @@ def _candidate_coordinator_artifact_status(
             )
         except ValueError:
             return "candidate_coordinator_blinding_order_mismatch"
+        # The standalone receipts must describe the exact presentation bytes
+        # derived from this source-linked, pinned coordinator capture. An
+        # earlier pair check and a later successful standalone audit can
+        # otherwise describe different annotator-facing reports.
+        for order in ("canonical", "reverse"):
+            expected_packet, expected_template = exporter._ordered_artifacts(
+                packet_bytes, template_bytes, presentation_order=order,
+            )
+            receipt = distribution_receipts.get(order, {})
+            if (
+                receipt.get("packet_sha256") != hashlib.sha256(expected_packet).hexdigest()
+                or receipt.get("ratings_template_sha256")
+                != hashlib.sha256(expected_template).hexdigest()
+            ):
+                return "candidate_distribution_source_fingerprint_mismatch"
         _verify_recovery_candidate_window(snapshots)
     except (OSError, ValueError, RecursionError):
         return "candidate_coordinator_artifacts_unreadable_or_unstable"
     return None
 
 
-def _resource_inventory(sources: dict[str, Path]) -> dict[str, str]:
+def _resource_inventory(
+    sources: dict[str, Path],
+    *,
+    distribution_receipts: dict[str, dict] | None = None,
+) -> dict[str, str]:
     """Inventory resources and verify the frozen scoring instructions.
 
     All three guide copies must match the exporter's fixed protocol pin,
@@ -647,6 +667,8 @@ def _resource_inventory(sources: dict[str, Path]) -> dict[str, str]:
                 if (receipt["presentation_order"] != order
                         or receipt["n_reports"] != EXPECTED_TRACES):
                     statuses[label] = "annotator_distribution_identity_mismatch"
+                elif distribution_receipts is not None:
+                    distribution_receipts[order] = receipt
     return statuses
 
 
@@ -1943,8 +1965,9 @@ def audit_archive_readiness(
     # inventory and pin reads. Before reporting zero blockers, recheck the
     # required resource paths and both manifest pins. Never upgrade an
     # initially blocked observation just because a resource appeared later.
+    distribution_receipts: dict[str, dict] = {}
     if not gaps:
-        resources = _resource_inventory(sources)
+        resources = _resource_inventory(sources, distribution_receipts=distribution_receipts)
         pins = {
             "research_manifest_file": _pin_status(research_manifest_sha256, manifest),
             "coordinator_manifest_file": _pin_status(
@@ -1974,7 +1997,8 @@ def audit_archive_readiness(
     # manifest after a path-only key edit or a reissued presentation pair.
     if not gaps:
         artifact_status = _candidate_coordinator_artifact_status(
-            sources, coordinator_manifest_sha256, source_fingerprints, verified_artifacts
+            sources, coordinator_manifest_sha256, source_fingerprints, verified_artifacts,
+            distribution_receipts,
         )
         if artifact_status is not None:
             resources["candidate_coordinator_artifacts"] = artifact_status

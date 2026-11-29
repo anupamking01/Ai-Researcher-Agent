@@ -3553,3 +3553,47 @@ def test_pinned_coordinator_blinding_seed_must_be_valid_and_replay_assignment(
     assert receipt["handoff_verified"] is False
     assert receipt["human_ratings_used"] is False
     assert receipt["treatments_rerun"] is False
+
+
+@pytest.mark.parametrize("order", ["canonical", "reverse"])
+def test_standalone_distribution_receipt_must_bind_source_linked_presentation(
+    tmp_path, monkeypatch, order,
+):
+    packet, kwargs = _complete_readiness_inventory(tmp_path, monkeypatch)
+    assert audit.audit_archive_readiness(**kwargs)["blockers"] == []
+    bundle = packet / f"annotator-{order}-v1"
+    original = exporter.verify_annotator_bundle
+    observations = 0
+
+    def substitute_after_pair_check(output_root, **arguments):
+        nonlocal observations
+        if output_root == bundle:
+            observations += 1
+            if observations == 2:
+                # The final pair check has already passed, but the standalone
+                # audit sees different, locally self-consistent report bytes.
+                path = bundle / "packet.jsonl"
+                rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+                rows[0]["report_markdown"] = rows[0]["report_markdown"].replace(
+                    "Synthetic", "Replacement", 1
+                )
+                path.write_text(
+                    "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
+                    encoding="utf-8",
+                )
+                _write_synthetic_annotator_manifest(bundle, order)
+        return original(output_root, **arguments)
+
+    monkeypatch.setattr(exporter, "verify_annotator_bundle", substitute_after_pair_check)
+    receipt = audit.audit_archive_readiness(**kwargs)
+    assert observations == 2
+    assert receipt["trace_report_content"]["checked"] == 40
+    assert receipt["resources"]["candidate_coordinator_artifacts"] == (
+        "candidate_distribution_source_fingerprint_mismatch"
+    )
+    assert receipt["blockers"] == ["candidate_coordinator_artifacts"]
+    assert receipt["status"] == "blocked"
+    assert "Replacement report" not in json.dumps(receipt)
+    assert receipt["handoff_verified"] is False
+    assert receipt["human_ratings_used"] is False
+    assert receipt["treatments_rerun"] is False
