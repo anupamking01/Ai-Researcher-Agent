@@ -99,7 +99,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
             patch("builtins.open", side_effect=AssertionError("content read")):
         result = discover(tmp_path, extracted_targets=targets)
     assert result["complete_within_scope"]
-    assert result["schema_version"] == 5
+    assert result["schema_version"] == 6
     assert result["extracted_expected_suffix_count"] == 2
     assert result["extracted_candidates"] == [
         {"path": "copy1/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
@@ -116,7 +116,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
         {"suffix": "run-a/research_report.md", "kind": "report", "observed_copy_count": 1},
     ]
     default = discover(tmp_path)
-    assert default["schema_version"] == 1
+    assert default["schema_version"] == 2
     assert "extracted_candidates" not in default
     assert "extracted_target_coverage" not in default
     assert "extracted_observed_suffix_count" not in default
@@ -270,3 +270,56 @@ def test_layout_coverage_includes_scan_root_and_preserves_duplicate_layouts(tmp_
          "observed_pair_run_ids": ["run-a"]}
         for root in (".", "nested/outputs")
     ]
+
+
+def test_directory_added_after_root_enumeration_invalidates_complete_receipt(tmp_path):
+    child = tmp_path / "child"
+    child.mkdir()
+    real_scandir = os.scandir
+
+    def scan(path):
+        if path == child:
+            (tmp_path / "late-arriving-file").touch()
+        return real_scandir(path)
+
+    with patch("os.scandir", side_effect=scan):
+        result = discover(tmp_path)
+    assert result["scan_root"] == str(tmp_path)
+    assert not result["complete_within_scope"]
+    assert not result["entry_budget_exhausted"]
+    assert {"path": ".", "errno": None, "reason": "directory_changed"} in result["errors"]
+
+
+def test_replaced_pending_directory_is_not_scanned(tmp_path):
+    from contextlib import contextmanager
+
+    child = tmp_path / "child"
+    child.mkdir()
+    real_scandir = os.scandir
+    entered = []
+
+    @contextmanager
+    def scan(path):
+        entered.append(path)
+        with real_scandir(path) as entries:
+            yield entries
+        if path == tmp_path:
+            child.rename(tmp_path / "old-child")
+            child.mkdir()
+            (child / (ORIGINAL["artifact_name"] + ".zip")).touch()
+
+    with patch("os.scandir", side_effect=scan):
+        result = discover(tmp_path)
+    assert not result["complete_within_scope"]
+    assert child not in entered
+    assert result["candidates"] == []
+    assert {"path": "child", "errno": None, "reason": "directory_changed"} in result["errors"]
+
+
+def test_scope_is_recorded_even_for_an_empty_search(tmp_path):
+    roots = [tmp_path / "first", tmp_path / "second"]
+    for root in roots:
+        root.mkdir()
+    receipts = [discover(root) for root in roots]
+    assert all(receipt["complete_within_scope"] for receipt in receipts)
+    assert [receipt["scan_root"] for receipt in receipts] == [str(root) for root in roots]

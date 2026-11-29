@@ -21,6 +21,12 @@ def _linked(info: os.stat_result) -> bool:
     )
 
 
+def _directory_generation(info: os.stat_result) -> tuple:
+    # Reading a directory can update atime; that is not a content change.
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_mtime_ns,
+            info.st_ctime_ns, getattr(info, "st_file_attributes", 0))
+
+
 def _published_extracted_targets() -> dict[tuple[str, str], str]:
     """Derive exact two-component suffixes from the pinned historical run IDs."""
     from scripts import audit_human_eval_archive_readiness as readiness
@@ -92,7 +98,8 @@ def discover(
             raise ValueError("backup root and ancestors must be real directories")
     device = info.st_dev
     started = datetime.now(timezone.utc).isoformat()
-    pending = [root]
+    pending = [(root, _directory_generation(info))]
+    scanned = []
     candidates, errors, extracted, relocated_traces = [], [], [], []
     # A flattened backup may retain the exact historical run-ID filename
     # but lose its variant directory. Keep this weaker match separate.
@@ -106,8 +113,15 @@ def discover(
     visited = 0
     limited = False
     while pending and not limited:
-        directory = pending.pop()
+        directory, expected_generation = pending.pop()
         try:
+            current = directory.lstat()
+            if (_linked(current) or not stat.S_ISDIR(current.st_mode)
+                    or _directory_generation(current) != expected_generation):
+                errors.append({"path": directory.relative_to(root).as_posix(),
+                               "errno": None, "reason": "directory_changed"})
+                continue
+            scanned.append((directory, expected_generation))
             with os.scandir(directory) as entries:
                 for entry in entries:
                     if visited == max_entries:
@@ -126,7 +140,7 @@ def discover(
                     elif metadata.st_dev != device:
                         excluded["other_device"] += 1
                     elif stat.S_ISDIR(metadata.st_mode):
-                        pending.append(path)
+                        pending.append((path, _directory_generation(metadata)))
                     elif stat.S_ISREG(metadata.st_mode):
                         if extracted_targets is not None:
                             suffix = (path.parent.name, path.name)
@@ -157,8 +171,22 @@ def discover(
                         excluded["special_file"] += 1
         except OSError as exc:
             errors.append({"path": directory.relative_to(root).as_posix(), "errno": exc.errno})
+    # A directory enumerated early may change while another subtree is scanned.
+    # Reobserve every entered directory before claiming a complete search.
+    # This is bounded by the entry budget plus the root; it is not a snapshot.
+    for directory, expected_generation in scanned:
+        relative = directory.relative_to(root).as_posix()
+        try:
+            current = directory.lstat()
+            if (_linked(current) or not stat.S_ISDIR(current.st_mode)
+                    or _directory_generation(current) != expected_generation):
+                errors.append({"path": relative, "errno": None,
+                               "reason": "directory_changed"})
+        except OSError as exc:
+            errors.append({"path": relative, "errno": exc.errno})
     receipt = {
-        "schema_version": 1 if extracted_targets is None else 5,
+        "schema_version": 2 if extracted_targets is None else 6,
+        "scan_root": str(root),
         "started_utc": started,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "complete_within_scope": not limited and not errors,

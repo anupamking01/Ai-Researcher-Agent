@@ -1081,6 +1081,23 @@ created. Entry enumeration order is filesystem-dependent when truncated.
 Keep the exact root, custodian, backup version, command and exit status
 with the private receipt; do not commit filenames or backup inventories.
 Exclusions remain exclusions even for a complete-within-scope scan.
+
+The ZIP-only v2 and extracted-mode v6 receipts include the exact absolute
+`scan_root`; this is private scope metadata, not a backup identity or
+custody attestation. Older v1/v5 receipts lack this field. The scanner
+compares each queued directory's observed device, inode, mode, modification
+and change timestamps (and Windows file attributes) before enumerating it,
+then reobserves all entered directories at the end of the search. A changed
+directory is reported with `reason: directory_changed` and makes the receipt
+incomplete (exit 2), even if the entry budget was not exhausted. In particular,
+a file added to an already enumerated directory while a different subtree is
+being scanned cannot silently yield a complete receipt when the metadata
+change is observed. Rechecks are bounded by the number of enumerated
+directories plus the root. Access-time changes from reading are ignored.
+These checks are best-effort detection of observable namespace changes,
+not an atomic snapshot or protection against a live adversarial filesystem.
+File-content changes and transient changes between observations need not be
+detected. Use a quiescent backup snapshot and keep the receipt private.
 The scanner does not open file contents or establish historical custody,
 and is not race-safe containment for a live or adversarial tree. Use a
 stable snapshot and the explicit ZIP triage below; a name or size match
@@ -1094,7 +1111,7 @@ historical run IDs. It then searches for ordinary files with the exact
 case-sensitive two-component suffixes `<variant>/<run-id>.json` and
 `<run-id>/research_report.md`, at any nesting depth. The same traversal and
 entry budget apply; every matching copy is retained, not just the first.
-The optional extracted-mode receipt now uses schema v5: it retains the
+The optional extracted-mode receipt now uses schema v6: it retains the
 v2 fields `extracted_expected_suffix_count` (80 for the published study)
 and `extracted_candidates` (relative path, size and trace/report kind).
 It also records `extracted_observed_suffix_count` (distinct expected
@@ -1136,8 +1153,8 @@ bytes. A partial scan may undercount any root; do not discard other copies,
 select a preferred archive by results, or use these counts as a release gate.
 
 A failed frozen-input check exits before the backup scan, rather than
-asserting unverified run identities. The default ZIP-only search retains
-schema v1. The search reads the repository's pinned
+asserting unverified run identities. The default ZIP-only search now uses
+schema v2. The search reads the repository's pinned
 CSV but **no candidate file contents**. A relocated trace hint still
 requires the exact case-sensitive run-ID basename. Generic report filenames
 outside their run-ID directory cannot be assigned to a historical run by
