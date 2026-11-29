@@ -37,7 +37,16 @@ def test_budget_stop_is_not_an_empty_complete_search(tmp_path):
     assert not partial["complete_within_scope"]
     assert partial["entry_budget_exhausted"]
     assert partial["entries_observed"] == 1
-    assert discover(tmp_path, 2)["complete_within_scope"]
+    assert partial["budget_frontier"] == {
+        "partially_enumerated_directory": ".",
+        "queued_unentered_directories": [],
+    }
+    complete = discover(tmp_path, 2)
+    assert complete["complete_within_scope"]
+    assert complete["budget_frontier"] == {
+        "partially_enumerated_directory": None,
+        "queued_unentered_directories": [],
+    }
 
 
 def test_directory_read_error_is_incomplete(tmp_path):
@@ -99,7 +108,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
             patch("builtins.open", side_effect=AssertionError("content read")):
         result = discover(tmp_path, extracted_targets=targets)
     assert result["complete_within_scope"]
-    assert result["schema_version"] == 6
+    assert result["schema_version"] == 7
     assert result["extracted_expected_suffix_count"] == 2
     assert result["extracted_candidates"] == [
         {"path": "copy1/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
@@ -116,7 +125,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
         {"suffix": "run-a/research_report.md", "kind": "report", "observed_copy_count": 1},
     ]
     default = discover(tmp_path)
-    assert default["schema_version"] == 2
+    assert default["schema_version"] == 3
     assert "extracted_candidates" not in default
     assert "extracted_target_coverage" not in default
     assert "extracted_observed_suffix_count" not in default
@@ -323,3 +332,43 @@ def test_scope_is_recorded_even_for_an_empty_search(tmp_path):
     receipts = [discover(root) for root in roots]
     assert all(receipt["complete_within_scope"] for receipt in receipts)
     assert [receipt["scan_root"] for receipt in receipts] == [str(root) for root in roots]
+
+
+def test_budget_frontier_identifies_partial_and_queued_subtrees(tmp_path):
+    for name in ("first", "second"):
+        subtree = tmp_path / name
+        subtree.mkdir()
+        (subtree / (ORIGINAL["artifact_name"] + ".zip")).touch()
+    partial = discover(tmp_path, 2)
+    assert partial["entry_budget_exhausted"]
+    assert not partial["complete_within_scope"]
+    assert partial["candidates"] == []
+    frontier = partial["budget_frontier"]
+    current = frontier["partially_enumerated_directory"]
+    queued = frontier["queued_unentered_directories"]
+    # scandir ordering varies by filesystem; both subtrees remain unsearched.
+    assert len(queued) == 1
+    assert {current, *queued} == {"first", "second"}
+    for subtree in (current, *queued):
+        followup = discover(tmp_path / subtree, 1)
+        assert followup["complete_within_scope"]
+        assert len(followup["candidates"]) == 1
+
+
+def test_frontier_with_extracted_mode_and_exact_budget(tmp_path):
+    root = tmp_path / "outputs"
+    root.mkdir()
+    (root / "run-a.json").touch()
+    targets = {("D3", "run-a.json"): "trace"}
+    partial = discover(tmp_path, 1, extracted_targets=targets)
+    assert partial["budget_frontier"] == {
+        "partially_enumerated_directory": "outputs",
+        "queued_unentered_directories": [],
+    }
+    complete = discover(tmp_path, 2, extracted_targets=targets)
+    assert complete["complete_within_scope"]
+    assert complete["budget_frontier"] == {
+        "partially_enumerated_directory": None,
+        "queued_unentered_directories": [],
+    }
+    assert len(complete["relocated_trace_candidates"]) == 1

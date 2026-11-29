@@ -112,6 +112,7 @@ def discover(
     excluded = dict(link_or_reparse=0, other_device=0, special_file=0)
     visited = 0
     limited = False
+    partial_directory = None
     while pending and not limited:
         directory, expected_generation = pending.pop()
         try:
@@ -126,6 +127,7 @@ def discover(
                 for entry in entries:
                     if visited == max_entries:
                         limited = True
+                        partial_directory = directory.relative_to(root).as_posix()
                         break
                     visited += 1
                     path = Path(entry.path)
@@ -185,12 +187,21 @@ def discover(
         except OSError as exc:
             errors.append({"path": relative, "errno": exc.errno})
     receipt = {
-        "schema_version": 2 if extracted_targets is None else 6,
+        "schema_version": 3 if extracted_targets is None else 7,
         "scan_root": str(root),
         "started_utc": started,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "complete_within_scope": not limited and not errors,
         "entry_budget_exhausted": limited,
+        # The budget stop has consumed an unprocessed directory entry. The
+        # partially enumerated directory must be rescanned, not resumed at
+        # an assumed stable filesystem enumeration offset.
+        "budget_frontier": {
+            "partially_enumerated_directory": partial_directory,
+            "queued_unentered_directories": sorted(
+                path.relative_to(root).as_posix() for path, _ in pending
+            ),
+        },
         "entry_budget": max_entries,
         "entries_observed": visited,
         "excluded": excluded,
