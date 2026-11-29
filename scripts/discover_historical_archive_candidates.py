@@ -62,6 +62,7 @@ def discover(
     started = datetime.now(timezone.utc).isoformat()
     pending = [root]
     candidates, errors, extracted = [], [], []
+    observed_suffixes = dict.fromkeys(extracted_targets or {}, 0)
     excluded = dict(link_or_reparse=0, other_device=0, special_file=0)
     visited = 0
     limited = False
@@ -89,8 +90,10 @@ def discover(
                         pending.append(path)
                     elif stat.S_ISREG(metadata.st_mode):
                         if extracted_targets is not None:
-                            kind = extracted_targets.get((path.parent.name, path.name))
+                            suffix = (path.parent.name, path.name)
+                            kind = extracted_targets.get(suffix)
                             if kind is not None:
+                                observed_suffixes[suffix] += 1
                                 extracted.append({"path": relative, "size_bytes": metadata.st_size,
                                                   "kind": kind})
                         matches = []
@@ -110,7 +113,7 @@ def discover(
         except OSError as exc:
             errors.append({"path": directory.relative_to(root).as_posix(), "errno": exc.errno})
     receipt = {
-        "schema_version": 1 if extracted_targets is None else 2,
+        "schema_version": 1 if extracted_targets is None else 3,
         "started_utc": started,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "complete_within_scope": not limited and not errors,
@@ -125,6 +128,16 @@ def discover(
     if extracted_targets is not None:
         receipt["extracted_expected_suffix_count"] = len(extracted_targets)
         receipt["extracted_candidates"] = sorted(extracted, key=lambda row: row["path"])
+        # Duplicate backup copies cannot satisfy additional historical targets.
+        # Zero means not observed in this scope, even if the scan was partial.
+        receipt["extracted_observed_suffix_count"] = sum(
+            count > 0 for count in observed_suffixes.values()
+        )
+        receipt["extracted_target_coverage"] = [
+            {"suffix": "/".join(suffix), "kind": kind,
+             "observed_copy_count": observed_suffixes[suffix]}
+            for suffix, kind in sorted(extracted_targets.items())
+        ]
     return receipt
 
 

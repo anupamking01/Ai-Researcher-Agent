@@ -99,14 +99,54 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
             patch("builtins.open", side_effect=AssertionError("content read")):
         result = discover(tmp_path, extracted_targets=targets)
     assert result["complete_within_scope"]
-    assert result["schema_version"] == 2
+    assert result["schema_version"] == 3
     assert result["extracted_expected_suffix_count"] == 2
     assert result["extracted_candidates"] == [
         {"path": "copy1/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
         {"path": "copy1/run-a/research_report.md", "size_bytes": 0, "kind": "report"},
         {"path": "copy2/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
     ]
-    assert "extracted_candidates" not in discover(tmp_path)
+    assert result["extracted_observed_suffix_count"] == 2
+    assert result["extracted_target_coverage"] == [
+        {"suffix": "D3/run-a.json", "kind": "trace", "observed_copy_count": 2},
+        {"suffix": "run-a/research_report.md", "kind": "report", "observed_copy_count": 1},
+    ]
+    default = discover(tmp_path)
+    assert default["schema_version"] == 1
+    assert "extracted_candidates" not in default
+    assert "extracted_target_coverage" not in default
+    assert "extracted_observed_suffix_count" not in default
+
+
+def test_duplicate_copies_cannot_hide_missing_historical_targets(tmp_path):
+    targets = {("D3", "run-a.json"): "trace",
+               ("run-a", "research_report.md"): "report",
+               ("D6", "run-b.json"): "trace",
+               ("run-b", "research_report.md"): "report"}
+    for index in range(4):
+        path = tmp_path / str(index) / "D3" / "run-a.json"
+        path.parent.mkdir(parents=True)
+        path.touch()
+    result = discover(tmp_path, extracted_targets=targets)
+    assert result["complete_within_scope"]
+    assert len(result["extracted_candidates"]) == result["extracted_expected_suffix_count"] == 4
+    assert result["extracted_observed_suffix_count"] == 1
+    assert result["extracted_target_coverage"] == [
+        {"suffix": "D3/run-a.json", "kind": "trace", "observed_copy_count": 4},
+        {"suffix": "D6/run-b.json", "kind": "trace", "observed_copy_count": 0},
+        {"suffix": "run-a/research_report.md", "kind": "report", "observed_copy_count": 0},
+        {"suffix": "run-b/research_report.md", "kind": "report", "observed_copy_count": 0},
+    ]
+
+
+def test_empty_scope_retains_all_expected_targets(tmp_path):
+    targets = _published_extracted_targets()
+    result = discover(tmp_path, extracted_targets=targets)
+    assert result["complete_within_scope"]
+    assert result["extracted_observed_suffix_count"] == 0
+    assert len(result["extracted_target_coverage"]) == 80
+    assert all(row["observed_copy_count"] == 0
+               for row in result["extracted_target_coverage"])
 
 
 def test_extracted_discovery_uses_same_entry_budget(tmp_path):
@@ -116,6 +156,10 @@ def test_extracted_discovery_uses_same_entry_budget(tmp_path):
     assert not result["complete_within_scope"]
     assert result["entry_budget_exhausted"]
     assert result["extracted_candidates"] == []
+    assert result["extracted_observed_suffix_count"] == 0
+    assert result["extracted_target_coverage"] == [
+        {"suffix": "D3/run-a.json", "kind": "trace", "observed_copy_count": 0},
+    ]
 
 
 def test_extracted_target_anchor_failure_prevents_search(monkeypatch, tmp_path, capsys):

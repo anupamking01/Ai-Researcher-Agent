@@ -1094,11 +1094,23 @@ historical run IDs. It then searches for ordinary files with the exact
 case-sensitive two-component suffixes `<variant>/<run-id>.json` and
 `<run-id>/research_report.md`, at any nesting depth. The same traversal and
 entry budget apply; every matching copy is retained, not just the first.
-The optional schema-v2 receipt adds `extracted_expected_suffix_count`
-(80 for the published study) and `extracted_candidates` (relative path,
-size and trace/report kind). A failed frozen-input check exits before the
-backup scan, rather than asserting unverified run identities. The default
-ZIP-only search retains schema v1. The search reads the repository's pinned
+The optional extracted-mode receipt now uses schema v3: it retains the
+v2 fields `extracted_expected_suffix_count` (80 for the published study)
+and `extracted_candidates` (relative path, size and trace/report kind).
+It also records `extracted_observed_suffix_count` (distinct expected
+suffixes observed at least once) and `extracted_target_coverage` (one
+sorted row per expected suffix, including unobserved targets, with its
+kind and observed copy count). Four copies of one trace count as one
+observed suffix, not four historical sources. Use the zero-count rows to
+prioritize further authorized backup searches and the multiple-copy rows
+to retain every candidate for subsequent independent custody checks.
+A zero count means **not observed in the scanned scope**, not absent from
+other backups or unvisited paths, especially when
+`complete_within_scope` is false. Even 80/80 distinct suffixes does not
+establish coherent report/trace pairs, byte identity, or authenticity.
+A failed frozen-input check exits before the backup scan, rather than
+asserting unverified run identities. The default ZIP-only search retains
+schema v1. The search reads the repository's pinned
 CSV but **no candidate file contents**. This mode does not find renamed
 individual files or altered path suffixes; do not treat an empty or
 truncated scan as evidence of source destruction. Keep the receipt private,
