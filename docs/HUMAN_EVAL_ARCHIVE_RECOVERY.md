@@ -1094,13 +1094,20 @@ historical run IDs. It then searches for ordinary files with the exact
 case-sensitive two-component suffixes `<variant>/<run-id>.json` and
 `<run-id>/research_report.md`, at any nesting depth. The same traversal and
 entry budget apply; every matching copy is retained, not just the first.
-The optional extracted-mode receipt now uses schema v3: it retains the
+The optional extracted-mode receipt now uses schema v4: it retains the
 v2 fields `extracted_expected_suffix_count` (80 for the published study)
 and `extracted_candidates` (relative path, size and trace/report kind).
 It also records `extracted_observed_suffix_count` (distinct expected
 suffixes observed at least once) and `extracted_target_coverage` (one
 sorted row per expected suffix, including unobserved targets, with its
-kind and observed copy count). Four copies of one trace count as one
+kind and observed copy count). The v4 receipt also records
+`relocated_trace_candidates`: ordinary files with an exact historical
+run-ID JSON basename but without the expected variant-directory suffix
+(e.g., a flattened download folder). Each row records the relative path,
+size and expected original suffix. These are weaker filename-only hints:
+they do **not** increment exact-suffix coverage and do not authorize
+moving, renaming, or selecting the file as an original trace. Retain all
+copies with their original custody records. Four copies of one trace count as one
 observed suffix, not four historical sources. Use the zero-count rows to
 prioritize further authorized backup searches and the multiple-copy rows
 to retain every candidate for subsequent independent custody checks.
@@ -1111,8 +1118,11 @@ establish coherent report/trace pairs, byte identity, or authenticity.
 A failed frozen-input check exits before the backup scan, rather than
 asserting unverified run identities. The default ZIP-only search retains
 schema v1. The search reads the repository's pinned
-CSV but **no candidate file contents**. This mode does not find renamed
-individual files or altered path suffixes; do not treat an empty or
+CSV but **no candidate file contents**. A relocated trace hint still
+requires the exact case-sensitive run-ID basename. Generic report filenames
+outside their run-ID directory cannot be assigned to a historical run by
+metadata alone; this mode does not infer report identity or find arbitrarily
+renamed individual files. Do not treat an empty or
 truncated scan as evidence of source destruction. Keep the receipt private,
 and use the archive-readiness audit on independently recovered candidates.
 A matching path is not authentication, and no treatments, evaluators or

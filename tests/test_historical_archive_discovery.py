@@ -99,12 +99,16 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
             patch("builtins.open", side_effect=AssertionError("content read")):
         result = discover(tmp_path, extracted_targets=targets)
     assert result["complete_within_scope"]
-    assert result["schema_version"] == 3
+    assert result["schema_version"] == 4
     assert result["extracted_expected_suffix_count"] == 2
     assert result["extracted_candidates"] == [
         {"path": "copy1/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
         {"path": "copy1/run-a/research_report.md", "size_bytes": 0, "kind": "report"},
         {"path": "copy2/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
+    ]
+    assert result["relocated_trace_candidates"] == [
+        {"path": "copy1/D6/run-a.json", "size_bytes": 0,
+         "expected_suffix": "D3/run-a.json"},
     ]
     assert result["extracted_observed_suffix_count"] == 2
     assert result["extracted_target_coverage"] == [
@@ -116,6 +120,7 @@ def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
     assert "extracted_candidates" not in default
     assert "extracted_target_coverage" not in default
     assert "extracted_observed_suffix_count" not in default
+    assert "relocated_trace_candidates" not in default
 
 
 def test_duplicate_copies_cannot_hide_missing_historical_targets(tmp_path):
@@ -174,3 +179,40 @@ def test_extracted_target_anchor_failure_prevents_search(monkeypatch, tmp_path, 
             discovery.main()
     assert exc.value.code == 2
     assert capsys.readouterr().out == ""
+
+
+def test_flattened_trace_candidates_do_not_inflate_exact_coverage(tmp_path):
+    targets = {("D3", "run-a.json"): "trace",
+               ("run-a", "research_report.md"): "report",
+               ("P6", "run-b.json"): "trace"}
+    for name in ("run-a.json", "flat/run-a.json", "flat/run-b.json",
+                 "flat/RUN-A.JSON", "flat/run-a.json.bak",
+                 "flat/unrelated.json", "flat/research_report.md"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    with patch.object(Path, "open", side_effect=AssertionError("content read")), \
+            patch("builtins.open", side_effect=AssertionError("content read")):
+        result = discover(tmp_path, extracted_targets=targets)
+    assert result["complete_within_scope"]
+    assert result["extracted_candidates"] == []
+    assert result["extracted_observed_suffix_count"] == 0
+    assert all(row["observed_copy_count"] == 0
+               for row in result["extracted_target_coverage"])
+    assert result["relocated_trace_candidates"] == [
+        {"path": "flat/run-a.json", "size_bytes": 0,
+         "expected_suffix": "D3/run-a.json"},
+        {"path": "flat/run-b.json", "size_bytes": 0,
+         "expected_suffix": "P6/run-b.json"},
+        {"path": "run-a.json", "size_bytes": 0,
+         "expected_suffix": "D3/run-a.json"},
+    ]
+
+
+def test_exact_trace_is_not_also_a_relocated_candidate(tmp_path):
+    path = tmp_path / "D3" / "run-a.json"
+    path.parent.mkdir()
+    path.touch()
+    result = discover(tmp_path, extracted_targets={("D3", "run-a.json"): "trace"})
+    assert result["extracted_observed_suffix_count"] == 1
+    assert result["relocated_trace_candidates"] == []

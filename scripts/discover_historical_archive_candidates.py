@@ -61,7 +61,14 @@ def discover(
     device = info.st_dev
     started = datetime.now(timezone.utc).isoformat()
     pending = [root]
-    candidates, errors, extracted = [], [], []
+    candidates, errors, extracted, relocated_traces = [], [], [], []
+    # A flattened backup may retain the exact historical run-ID filename
+    # but lose its variant directory. Keep this weaker match separate.
+    trace_suffix_by_name = {
+        suffix[1]: "/".join(suffix)
+        for suffix, kind in (extracted_targets or {}).items()
+        if kind == "trace"
+    }
     observed_suffixes = dict.fromkeys(extracted_targets or {}, 0)
     excluded = dict(link_or_reparse=0, other_device=0, special_file=0)
     visited = 0
@@ -96,6 +103,12 @@ def discover(
                                 observed_suffixes[suffix] += 1
                                 extracted.append({"path": relative, "size_bytes": metadata.st_size,
                                                   "kind": kind})
+                            elif path.name in trace_suffix_by_name:
+                                relocated_traces.append({
+                                    "path": relative,
+                                    "size_bytes": metadata.st_size,
+                                    "expected_suffix": trace_suffix_by_name[path.name],
+                                })
                         matches = []
                         for historical in (ORIGINAL, RECOVERED):
                             reasons = []
@@ -113,7 +126,7 @@ def discover(
         except OSError as exc:
             errors.append({"path": directory.relative_to(root).as_posix(), "errno": exc.errno})
     receipt = {
-        "schema_version": 1 if extracted_targets is None else 3,
+        "schema_version": 1 if extracted_targets is None else 4,
         "started_utc": started,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "complete_within_scope": not limited and not errors,
@@ -128,6 +141,9 @@ def discover(
     if extracted_targets is not None:
         receipt["extracted_expected_suffix_count"] = len(extracted_targets)
         receipt["extracted_candidates"] = sorted(extracted, key=lambda row: row["path"])
+        receipt["relocated_trace_candidates"] = sorted(
+            relocated_traces, key=lambda row: row["path"]
+        )
         # Duplicate backup copies cannot satisfy additional historical targets.
         # Zero means not observed in this scope, even if the scan was partial.
         receipt["extracted_observed_suffix_count"] = sum(
