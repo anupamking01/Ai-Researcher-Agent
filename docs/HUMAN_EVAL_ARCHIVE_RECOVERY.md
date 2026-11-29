@@ -1087,6 +1087,25 @@ stable snapshot and the explicit ZIP triage below; a name or size match
 is only a candidate, never an authenticated archive or human-evaluation
 release decision.
 
+For an already extracted backup, add `--include-extracted` to the Python
+command. Before scanning, it verifies the published frozen automated-input
+aggregate and recaptures the exact pinned evaluator CSV to derive all 40
+historical run IDs. It then searches for ordinary files with the exact
+case-sensitive two-component suffixes `<variant>/<run-id>.json` and
+`<run-id>/research_report.md`, at any nesting depth. The same traversal and
+entry budget apply; every matching copy is retained, not just the first.
+The optional schema-v2 receipt adds `extracted_expected_suffix_count`
+(80 for the published study) and `extracted_candidates` (relative path,
+size and trace/report kind). A failed frozen-input check exits before the
+backup scan, rather than asserting unverified run identities. The default
+ZIP-only search retains schema v1. The search reads the repository's pinned
+CSV but **no candidate file contents**. This mode does not find renamed
+individual files or altered path suffixes; do not treat an empty or
+truncated scan as evidence of source destruction. Keep the receipt private,
+and use the archive-readiness audit on independently recovered candidates.
+A matching path is not authentication, and no treatments, evaluators or
+human ratings are generated.
+
 On a Linux host with GNU `find`, Bash, and a locally mounted backup, the
 following is a **metadata-only discovery step**. Set both absolute directories
 to real, authorized, nonsymlink directories; choose a private writable

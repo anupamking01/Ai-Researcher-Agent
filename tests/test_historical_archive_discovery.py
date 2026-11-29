@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from scripts.audit_historical_artifact_job_logs import ORIGINAL, RECOVERED
-from scripts.discover_historical_archive_candidates import discover
+from scripts.discover_historical_archive_candidates import discover, _published_extracted_targets
 
 
 def test_size_and_name_discovery_without_reading_contents(tmp_path):
@@ -74,3 +74,59 @@ def test_symlink_and_special_file_are_not_candidates(tmp_path):
 def test_invalid_budget(tmp_path, limit):
     with pytest.raises(ValueError, match="entry budget"):
         discover(tmp_path, limit)
+
+
+def test_extracted_targets_are_exact_published_run_suffixes():
+    targets = _published_extracted_targets()
+    assert len(targets) == 80
+    assert list(targets.values()).count("trace") == 40
+    assert list(targets.values()).count("report") == 40
+    run_id = "aa185c03-6495-422b-ba5d-a891947a4fd8"
+    assert targets[("D3", run_id + ".json")] == "trace"
+    assert targets[(run_id, "research_report.md")] == "report"
+
+
+def test_extracted_discovery_keeps_all_copies_and_exact_suffixes(tmp_path):
+    targets = {("D3", "run-a.json"): "trace",
+               ("run-a", "research_report.md"): "report"}
+    for name in ("copy1/D3/run-a.json", "copy2/D3/run-a.json",
+                 "copy1/run-a/research_report.md", "copy1/D6/run-a.json",
+                 "copy1/run-a/RESEARCH_REPORT.MD", "copy1/unrelated/research_report.md"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    with patch.object(Path, "open", side_effect=AssertionError("content read")), \
+            patch("builtins.open", side_effect=AssertionError("content read")):
+        result = discover(tmp_path, extracted_targets=targets)
+    assert result["complete_within_scope"]
+    assert result["schema_version"] == 2
+    assert result["extracted_expected_suffix_count"] == 2
+    assert result["extracted_candidates"] == [
+        {"path": "copy1/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
+        {"path": "copy1/run-a/research_report.md", "size_bytes": 0, "kind": "report"},
+        {"path": "copy2/D3/run-a.json", "size_bytes": 0, "kind": "trace"},
+    ]
+    assert "extracted_candidates" not in discover(tmp_path)
+
+
+def test_extracted_discovery_uses_same_entry_budget(tmp_path):
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    result = discover(tmp_path, 1, extracted_targets={("D3", "run-a.json"): "trace"})
+    assert not result["complete_within_scope"]
+    assert result["entry_budget_exhausted"]
+    assert result["extracted_candidates"] == []
+
+
+def test_extracted_target_anchor_failure_prevents_search(monkeypatch, tmp_path, capsys):
+    from scripts import discover_historical_archive_candidates as discovery
+    from scripts import verify_published_main_study_inputs as published
+    monkeypatch.setattr("sys.argv", ["discover", "--root", str(tmp_path),
+                                    "--include-extracted"])
+    with patch.object(published, "verify_published_frozen_inputs",
+                      side_effect=ValueError("synthetic anchor mismatch")), \
+            patch.object(discovery, "discover", side_effect=AssertionError("scan started")):
+        with pytest.raises(SystemExit) as exc:
+            discovery.main()
+    assert exc.value.code == 2
+    assert capsys.readouterr().out == ""

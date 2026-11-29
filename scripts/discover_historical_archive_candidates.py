@@ -21,7 +21,35 @@ def _linked(info: os.stat_result) -> bool:
     )
 
 
-def discover(root: Path, max_entries: int = DEFAULT_ENTRIES) -> dict:
+def _published_extracted_targets() -> dict[tuple[str, str], str]:
+    """Derive exact two-component suffixes from the pinned historical run IDs."""
+    from scripts import audit_human_eval_archive_readiness as readiness
+    from scripts import verify_human_eval_automated_run_lineage as lineage
+    from scripts import verify_published_main_study_inputs as published
+
+    repo_root = published.ROOT
+    published.verify_published_frozen_inputs(repo_root=repo_root)
+    raw = readiness._capture_published_csv(
+        repo_root, lineage.SUPPORT_REL, label="extracted recovery target CSV"
+    )
+    rows = lineage._read_study_csv(raw, path=repo_root / lineage.SUPPORT_REL)
+    matrix = lineage._matrix(
+        rows, label="published extracted recovery targets",
+        expected_cells={(v, t) for v in lineage.VARIANTS for t in lineage.TASKS},
+        run_identity=True,
+    )
+    targets = {}
+    for (variant, _task), row in matrix.items():
+        run_id = row["run_id"]
+        targets[(variant, f"{run_id}.json")] = "trace"
+        targets[(run_id, "research_report.md")] = "report"
+    return targets
+
+
+def discover(
+    root: Path, max_entries: int = DEFAULT_ENTRIES, *,
+    extracted_targets: dict[tuple[str, str], str] | None = None,
+) -> dict:
     if type(max_entries) is not int or not 1 <= max_entries <= MAX_ENTRIES:
         raise ValueError("invalid entry budget")
     if not root.is_absolute() or ".." in root.parts or root == root.parent:
@@ -33,7 +61,7 @@ def discover(root: Path, max_entries: int = DEFAULT_ENTRIES) -> dict:
     device = info.st_dev
     started = datetime.now(timezone.utc).isoformat()
     pending = [root]
-    candidates, errors = [], []
+    candidates, errors, extracted = [], [], []
     excluded = dict(link_or_reparse=0, other_device=0, special_file=0)
     visited = 0
     limited = False
@@ -60,6 +88,11 @@ def discover(root: Path, max_entries: int = DEFAULT_ENTRIES) -> dict:
                     elif stat.S_ISDIR(metadata.st_mode):
                         pending.append(path)
                     elif stat.S_ISREG(metadata.st_mode):
+                        if extracted_targets is not None:
+                            kind = extracted_targets.get((path.parent.name, path.name))
+                            if kind is not None:
+                                extracted.append({"path": relative, "size_bytes": metadata.st_size,
+                                                  "kind": kind})
                         matches = []
                         for historical in (ORIGINAL, RECOVERED):
                             reasons = []
@@ -76,8 +109,8 @@ def discover(root: Path, max_entries: int = DEFAULT_ENTRIES) -> dict:
                         excluded["special_file"] += 1
         except OSError as exc:
             errors.append({"path": directory.relative_to(root).as_posix(), "errno": exc.errno})
-    return {
-        "schema_version": 1,
+    receipt = {
+        "schema_version": 1 if extracted_targets is None else 2,
         "started_utc": started,
         "finished_utc": datetime.now(timezone.utc).isoformat(),
         "complete_within_scope": not limited and not errors,
@@ -87,17 +120,24 @@ def discover(root: Path, max_entries: int = DEFAULT_ENTRIES) -> dict:
         "excluded": excluded,
         "errors": sorted(errors, key=lambda row: row["path"]),
         "candidates": sorted(candidates, key=lambda row: row["path"]),
-        "interpretation": "Metadata candidates only; no ZIP bytes read or authenticated.",
+        "interpretation": "Metadata candidates only; no candidate bytes read or authenticated.",
     }
+    if extracted_targets is not None:
+        receipt["extracted_expected_suffix_count"] = len(extracted_targets)
+        receipt["extracted_candidates"] = sorted(extracted, key=lambda row: row["path"])
+    return receipt
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--max-entries", type=int, default=DEFAULT_ENTRIES)
+    parser.add_argument("--include-extracted", action="store_true",
+                        help="also locate exact published trace/report path suffixes")
     args = parser.parse_args()
     try:
-        receipt = discover(args.root, args.max_entries)
+        targets = _published_extracted_targets() if args.include_extracted else None
+        receipt = discover(args.root, args.max_entries, extracted_targets=targets)
     except (OSError, ValueError) as exc:
         parser.exit(2, f"Backup search could not start: {exc}\n")
     print(json.dumps(receipt, ensure_ascii=True, indent=2))
