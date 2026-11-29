@@ -166,7 +166,7 @@ def test_measurement_scope_qualification_is_required_before_export(tmp_path, phr
     assert phrase in qualified._disclosure_text(before)
     import re
     pattern = r"\s+".join(re.escape(word) for word in phrase.split())
-    altered, count = re.subn(pattern, "qualification removed", original)
+    altered, count = re.subn(pattern, "qualification removed", original, flags=re.IGNORECASE)
     assert count == 1
     cover.write_text(altered, encoding="utf-8")
     with pytest.raises(ValueError, match="required scientific limitation"):
