@@ -121,3 +121,17 @@ reports/traces, track filesystem mutations that are fully restored between
 observations, implement atomic locking, or establish actual annotator identity,
 eligibility, independence, or agreement. It is a pre-freeze custody guard,
 not new human-evaluation evidence or a change to frozen analysis.
+
+
+## Exact rating-CSV fingerprint continuity
+
+The pair-wide window already captures each original rating CSV before either
+preflight and rechecks both files at the end. The inner verified submission
+claim must now also agree with the outer capture's exact SHA-256 and integer
+byte count. The pair summary reports the captured digest rather than copying
+an unchecked component claim. This explicitly binds the verified preflight
+to the same observed CSV generation as the pair-wide custody check, without
+changing the version-2 receipt schema. Synthetic regression cases exercise
+missing and inconsistent byte counts and digests for both orders; neither
+ratings nor original evidence are modified. This remains a local composition
+check, not proof of human authorship, eligibility, or historical authenticity.

@@ -82,8 +82,9 @@ def test_valid_pair_is_source_bound_and_receipt_is_score_free(case):
     assert result["n_reports"] == 8
     assert result["distinct_annotator_pseudonyms"] is True
     assert result["presentation_orders"] == ["canonical", "reverse"]
-    assert result["submissions"]["canonical"]["submission_sha256"] == freeze.sha256_file(
-        case["canonical_submission"])
+    for order in ("canonical", "reverse"):
+        assert result["submissions"][order]["submission_sha256"] == freeze.sha256_file(
+            case[f"{order}_submission"])
     assert "rater-alpha" not in json.dumps(result)
     assert "rater-beta" not in json.dumps(result)
     assert "correctness_1_5" not in json.dumps(result)
@@ -381,4 +382,29 @@ def test_submission_must_match_exact_handoff_manifest(case, monkeypatch, order, 
 
     monkeypatch.setattr(pair.handoff, "verify_counterbalanced_handoff", altered)
     with pytest.raises(ValueError, match=f"{order} submission.*annotator_manifest_sha256"):
+        pair.verify_counterbalanced_submission_pair(**case)
+
+
+@pytest.mark.parametrize("order", ["canonical", "reverse"])
+@pytest.mark.parametrize("field", ["bytes", "sha256"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_preflight_submission_fingerprint_must_match_outer_capture(
+    case, monkeypatch, order, field, missing
+):
+    """An inconsistent inner receipt cannot certify unchanged outer CSV bytes."""
+    actual = pair.preflight.verify_preflight_receipt
+
+    def altered(**kwargs):
+        receipt = actual(**kwargs)
+        if Path(kwargs["receipt_root"]) == case[f"{order}_receipt_root"]:
+            if missing:
+                receipt["submission"].pop(field)
+            elif field == "bytes":
+                receipt["submission"][field] += 1
+            else:
+                receipt["submission"][field] = "0" * 64
+        return receipt
+
+    monkeypatch.setattr(pair.preflight, "verify_preflight_receipt", altered)
+    with pytest.raises(ValueError, match=f"{order} preflight submission fingerprint"):
         pair.verify_counterbalanced_submission_pair(**case)

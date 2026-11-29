@@ -197,7 +197,14 @@ def _retained_pair_window(
         order: original[1][f"{order}_receipt"][-1]
         for order in ("canonical", "reverse")
     }
-    yield receipt_hashes
+    submission_fingerprints = {
+        order: {
+            "bytes": original[1][f"{order}_submission"][4],
+            "sha256": original[1][f"{order}_submission"][-1],
+        }
+        for order in ("canonical", "reverse")
+    }
+    yield receipt_hashes, submission_fingerprints
     handoff._require_bundle_pair_sources_unchanged(bundle_sources)
     _require_governing_coordinator_sources_unchanged(governing_sources)
     if snapshot() != original:
@@ -234,7 +241,7 @@ def verify_counterbalanced_submission_pair(
         canonical_receipt_root, reverse_receipt_root,
         canonical_root, reverse_root,
         packet_root, task_manifest_path, annotator_guide_path,
-    ) as retained_receipt_hashes:
+    ) as (retained_receipt_hashes, retained_submission_fingerprints):
         verified_handoff = handoff.verify_counterbalanced_handoff(
             packet_root=packet_root,
             canonical_root=canonical_root,
@@ -268,13 +275,27 @@ def verify_counterbalanced_submission_pair(
                 expected = verified_handoff["bundles"][order].get(key)
                 if expected is None or verified.get(key) != expected:
                     raise ValueError(f"{order} submission does not bind to the verified counterbalanced handoff: {key}")
+            # Bind the inner preflight claim to the outer window's actual CSV
+            # bytes, just as we bind the exact retained receipt JSON above.
+            captured = retained_submission_fingerprints[order]
+            claimed = verified.get("submission")
+            if (
+                not isinstance(claimed, dict)
+                or type(claimed.get("bytes")) is not int
+                or claimed["bytes"] != captured["bytes"]
+                or claimed.get("sha256") != captured["sha256"]
+            ):
+                raise ValueError(
+                    f"{order} preflight submission fingerprint does not match "
+                    "the captured rating CSV"
+                )
             identity = freeze._annotator_identity_key(verified["annotator_id"])
             if identity in identity_keys:
                 raise ValueError("counterbalanced receipts do not identify distinct annotators")
             identity_keys.add(identity)
             # Return only provenance, not annotator IDs or score/note contents.
             submissions[order] = {
-                "submission_sha256": verified["submission"]["sha256"],
+                "submission_sha256": captured["sha256"],
                 "preflight_receipt_sha256": retained_receipt_hashes[order],
                 "annotator_manifest_sha256": verified["annotator_manifest_sha256"],
                 "n_reports": verified["n_reports"],
