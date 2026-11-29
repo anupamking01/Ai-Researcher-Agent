@@ -1046,6 +1046,82 @@ observation time; do not present prior 404s as a permanent availability state.
 The original report/trace custody and independent human-evaluation gates remain
 mandatory.
 
+### Locate renamed original ZIPs in authorized offline backups
+
+The batch triage tool requires explicit paths; it does not discover backups.
+Start with the actual custodian of the September 11 and September 13
+2026 downloads, for example the original research workstation's Downloads
+folder, an authorized backup export, or an institutional archive. Search
+only a directory the custodian is authorized to inspect. The exact historical
+ZIP lengths above enable discovery even if a download was renamed or lost
+its `.zip` extension. Also search the recorded names without requiring the
+exact length, since an archive might have been repackaged.
+
+On a Linux host with GNU `find`, Bash, and a locally mounted backup, the
+following is a **metadata-only discovery step**. Set both absolute directories
+to real, authorized, nonsymlink directories; choose a private writable
+working directory **outside** the backup search tree. Do not run this across
+an entire workstation, unrelated account, or shared filesystem.
+
+```bash
+root=/absolute/path/to/authorized/backup
+working=/absolute/path/to/private/work
+umask 077
+receipt_dir=$(mktemp -d "$working/vera-recovery-search.XXXXXXXX") || exit 1
+if find -P "$root" -xdev -type f \
+  \( -size 608355c -o -size 618586c \
+     -o -iname '*budget-main-study-34620917346*' \
+     -o -iname '*budget-main-study-recovered-34783525480*' \) \
+  -print0 > "$receipt_dir/candidates.nul" \
+  2> "$receipt_dir/search-errors.txt"; then
+  status=0
+else
+  status=$?
+fi
+printf '%s\n' "$status" > "$receipt_dir/find-exit-status.txt"
+printf '%s\n' "$receipt_dir"
+# Inspect locally; shell-escaped paths are for display, not for eval.
+while IFS= read -r -d '' candidate; do
+  printf '%q\n' "$candidate"
+done < "$receipt_dir/candidates.nul"
+```
+
+The NUL-delimited inventory handles spaces and newline characters in paths.
+The command does not open candidate contents, unpack ZIPs, or follow symbolic
+links; `-xdev` avoids crossing filesystem device boundaries (not an access
+control or containment guarantee). Use a quiescent backup or read-only
+snapshot where possible. It walks the nominated tree, so select a reasonably
+sized scope; if interrupted or nonzero, preserve the partial inventory and
+errors and classify the search as **incomplete**, not as absence.
+
+Record each search privately with the custodian, storage/backup identifier,
+precise authorized scope, UTC observation time, date range/version of the
+backup, exact command, exit status, exclusions and inventory location.
+An empty successful inventory means only no name/size candidate was observed
+in that scope at that time. It does not exclude a different-sized renamed
+or recompressed ZIP, an extracted `outputs` tree, cloud-only files, other
+devices, a permission failure, or an unsearched backup. Search backup
+catalogs and the exact run-by-run recovery targets below separately when
+those forms of evidence are possible.
+
+For each plausible candidate, retain the original in place with its custody
+record; do not rename or modify it for the study. Use the bounded explicit
+candidate triage below on an authorized working copy. If more than 16
+candidates are located, record the complete discovery roster and inspect
+documented batches rather than silently dropping candidates or selecting
+by report quality. A matching size or filename is only a discovery hint;
+the existing structural preflight and exact SHA-256 comparison are still
+required. A different ZIP hash does not by itself rule out an independently
+archived extracted source tree or repackaged backup.
+
+Request separately retained contemporaneous archive/manifest fingerprints
+and custody records from the original custodian, not a newly calculated pin
+from the candidate itself. Record when they are unavailable. Do not send
+private paths, full logs, report contents, blinding keys or seeds to public
+issues or annotators. Discovery and even same-provider ZIP digest agreement
+do not establish independent historical authentication or authorize human
+distribution. No treatment or evaluator reruns are part of this procedure.
+
 ### Account for every explicitly located offline ZIP candidate
 
 When one or more unchanged ZIPs are found in authorized backups, a bounded
