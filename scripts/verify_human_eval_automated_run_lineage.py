@@ -245,8 +245,17 @@ def audit_files(
             Path(research_manifest_path), root=repo_root,
             expected_manifest_sha256=expected_manifest_sha256,
         )
-        if {entry["path"] for entry in entries} != {MAIN_REL, SUPPORT_REL}:
+        by_path = {entry["path"]: entry for entry in entries}
+        if set(by_path) != {MAIN_REL, SUPPORT_REL}:
             raise ValueError("archival manifest must bind exactly both canonical CSV inputs")
+        # The manifest verifier reads its own copies of the source files.
+        # Bind its validated entries to the exact bytes parsed below, not
+        # merely the paths or the closing reread of the initial captures.
+        for name, relative in (("treatment", MAIN_REL), ("evaluator", SUPPORT_REL)):
+            raw = initial[name]
+            entry = by_path[relative]
+            if len(raw) != entry["bytes"] or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+                raise ValueError(f"{name} captured CSV differs from verified archival manifest")
 
     packet = packet_verifier.verify_packet(
         output_root=packet_root,

@@ -62,7 +62,12 @@ The command requires:
   consistency check and frozen per-report claim cap);
 - the existing packet verification against persisted traces, reports, task
   manifest, source fingerprints, and seeded blind-ID mapping;
-- optional independently pinned archival manifest binding both canonical CSVs.
+- optional independently pinned archival manifest binding both canonical CSVs,
+  including exact byte counts and SHA-256 digests of the initial CSV captures
+  actually parsed for lineage. The manifest verifier's independently read
+  files must agree with those captures before packet verification begins.
+  A temporary same-size substitution that passes the manifest check and is
+  then restored before the closing reread cannot satisfy this binding.
 
 It reports counts and provenance flags only; it never prints the coordinator
 key, run IDs, scores, report contents, or per-treatment outcomes. Retain the

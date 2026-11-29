@@ -292,3 +292,38 @@ def test_rejects_noncanonical_csv_structures():
             b"variant_id,variant_id,task_id\nD3,D3,main-01\n",
             path=Path("synthetic.csv"),
         )
+
+
+@pytest.mark.parametrize("relative", [lineage.MAIN_REL, lineage.SUPPORT_REL])
+def test_pinned_manifest_must_bind_initial_csv_capture(packet_case, monkeypatch, relative):
+    """A temporary alternate CSV can pass the manifest and closing reads separately."""
+    source = packet_case["repo_root"] / relative
+    initial = source.read_bytes()
+    alternate = initial.replace(b"0.0125", b"0.0126", 1)
+    assert alternate != initial and len(alternate) == len(initial)
+    source.write_bytes(alternate)
+    pinned, digest = _pinned_manifest(packet_case)
+    source.write_bytes(initial)
+
+    real_verify = lineage.manifest_verifier.verify_manifest_file
+
+    def verify_alternate(*args, **kwargs):
+        source.write_bytes(alternate)
+        try:
+            return real_verify(*args, **kwargs)
+        finally:
+            source.write_bytes(initial)
+
+    monkeypatch.setattr(lineage.manifest_verifier, "verify_manifest_file", verify_alternate)
+
+    def unexpected_packet_verification(**kwargs):
+        pytest.fail("inconsistent source capture reached packet verification")
+
+    monkeypatch.setattr(lineage.packet_verifier, "verify_packet", unexpected_packet_verification)
+    with pytest.raises(ValueError, match="captured CSV differs from verified archival manifest"):
+        lineage.audit_files(
+            **packet_case,
+            research_manifest_path=pinned,
+            expected_manifest_sha256=digest,
+        )
+    assert source.read_bytes() == initial
