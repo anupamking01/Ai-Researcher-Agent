@@ -67,8 +67,10 @@ flowchart LR
     VCHECK --> TRACE
     TRACE --> COMMON[Common post-hoc support evaluator]
     COMMON --> ANALYSIS[Offline paired analysis]
-    TRACE --> BLIND[Coordinator-secret blinded packet]
-    BLIND --> HUMAN[Human rubric evaluation]
+    TRACE --> AUTH[Recover and independently authenticate original evidence]
+    AUTH --> BLIND[Verified or first-time coordinator-secret blinded packet]
+    BLIND --> HANDOFF[Independent pins and paired source-bound handoff]
+    HANDOFF --> HUMAN[Eligible independent human raters]
 ```
 
 This separation matters. `P6V` may use verification as part of the treatment, but every compared report can still receive the **same common post-hoc evaluator**, avoiding a measurement advantage that exists only for one treatment.
@@ -97,13 +99,13 @@ Automated evidence-support scoring cannot fully answer whether a report is usefu
 - synthesis / reasoning;
 - clarity.
 
-Build an offline packet with a new, coordinator-private 256-bit blinding seed from completed original traces:
+**Genuine-study preparation and distribution are blocked** until the original 40 trace/report pairs are recovered and independently authenticated. Start with the [historical archive recovery guide](docs/HUMAN_EVAL_ARCHIVE_RECOVERY.md) and the [source-bound preparation and release procedure](docs/HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md#procedure). Do not rerun treatments or reconstruct missing originals from the retained automated summary.
 
-```bash
-python scripts/build_human_eval_packet.py
-```
+Recover an existing coordinator packet and its independently retained pin if one was prepared. If prior packet preparation, exposure, or scoring is uncertain, stop and investigate. Only after historical source authentication and documented confirmation that no prior packet or ratings existed may the coordinator prepare a first-time packet using the private create-only commands in the linked procedure. A newly computed packet pin is prospective, not a historical authentication record.
 
 The builder creates annotator-facing blinded reports and a ratings template while keeping the treatment mapping **and shuffle seed** in coordinator-only artifacts. The previous public fixed seed permitted reconstruction of treatment identities from blind IDs; the production CLI now draws a secret seed and never prints it. This pre-annotation security correction is documented in [the blinding-seed addendum](paper/HUMAN_EVAL_BLINDING_SEED_ADDENDUM.md); the original frozen protocol file is preserved byte-for-byte for its existing provenance pins. Only the coordinator retains `manifest.json` and `blinding_key.csv` until ratings are frozen. It fails closed on duplicate treatment/task cells, missing reports, incomplete runs, unexpected variants, or an incomplete task matrix. The packet manifest also binds the exact validator source and rendering/runtime contract, so later verification rejects semantic drift rather than silently reinterpreting a published packet.
+
+Before any report access, select eligible independent human annotators under the [frozen assignment plan](paper/HUMAN_EVAL_ASSIGNMENT_PLAN.md). Prepare both presentation orders from the same independently pinned packet and pass the [joint source-bound handoff](docs/HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md#joint-verification-before-release). Verify each actual delivery copy against its approved order-specific digest and release only the assigned bundle to its rater. Never send the coordinator directory, private key, seed, or both orders to one rater. A local builder, export, or standalone verifier PASS alone is not authorization to distribute.
 
 Before any blinded ratings can be frozen, the coordinator must supply a
 pseudonymous annotator-attestation CSV covering exactly the submitted annotator
@@ -130,6 +132,8 @@ A reviewer should be able to trace the project from question → treatment → e
 | **[paper/MAIN_STUDY_REPORTING_COVER.md](paper/MAIN_STUDY_REPORTING_COVER.md)** | Mandatory chronology, fixed-order, inference, and provenance qualifications for automated estimates |
 | **[docs/MAIN_STUDY_QUALIFIED_REPORTING.md](docs/MAIN_STUDY_QUALIFIED_REPORTING.md)** | Source-checked noncanonical reading-copy procedure; historical results stay unchanged |
 | **[paper/HUMAN_EVAL_PROTOCOL.md](paper/HUMAN_EVAL_PROTOCOL.md)** | Blinded human-quality evaluation; real ratings pending |
+| **[docs/HUMAN_EVAL_ARCHIVE_RECOVERY.md](docs/HUMAN_EVAL_ARCHIVE_RECOVERY.md)** | Recover unchanged original evidence; independent custody required |
+| **[docs/HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md](docs/HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md)** | Source-authenticated preparation, independent pins, paired handoff and delivery verification |
 | **[docs/EVALUATION.md](docs/EVALUATION.md)** | End-to-end evaluation methodology |
 | `logic/experiment.py` | Experiment configuration / provenance data structures |
 | `scripts/run_budget_main_study.py` | Main-study orchestration |

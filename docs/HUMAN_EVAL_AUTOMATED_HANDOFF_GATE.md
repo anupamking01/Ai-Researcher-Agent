@@ -1,6 +1,10 @@
 # Coordinator gate: automated-run lineage to counterbalanced human handoff
 
-**Status:** Optional read-only pre-distribution gate, before any human scores.
+**Status:** Required operational pre-distribution check for the genuine
+40-report study, before any report access by annotators or human scores.
+Optional for synthetic/offline diagnostics; a diagnostic PASS cannot authorize
+release. The verifier is read-only, and its PASS is necessary but not sufficient
+for release: independent historical custody and eligible raters are also required.
 This does not alter the frozen human rubric, assignment, treatments,
 frozen post-collection automated results, exploratory analyses, or statistical hypotheses.
 

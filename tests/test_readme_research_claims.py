@@ -43,6 +43,35 @@ class ReadmeResearchClaimsTest(unittest.TestCase):
         self.assertIn("Prospective precollection statistical preregistration", rules)
         self.assertIn("not established", rules)
 
+    def test_human_eval_entrypoint_does_not_bypass_source_and_release_gates(self):
+        human = section(self.doc, "## Human evaluation", "## Reproducibility map")
+        pipeline = section(self.doc, "## Research pipeline", "## What is measured")
+        self.assertIn("Genuine-study preparation and distribution are blocked", human)
+        self.assertIn("docs/HUMAN_EVAL_ARCHIVE_RECOVERY.md", human)
+        self.assertIn("docs/HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md#procedure", human)
+        self.assertIn("no prior packet or ratings existed", human)
+        self.assertIn("stop and investigate", human)
+        self.assertIn("paper/HUMAN_EVAL_ASSIGNMENT_PLAN.md", human)
+        self.assertIn("#joint-verification-before-release", human)
+        self.assertIn("approved order-specific digest", human)
+        self.assertIn("not authorization to distribute", human)
+        self.assertNotIn("python scripts/build_human_eval_packet.py", human)
+        self.assertNotIn("python -m scripts.build_human_eval_packet", human)
+        self.assertIn("TRACE --> AUTH", pipeline)
+        self.assertIn("AUTH --> BLIND", pipeline)
+        self.assertIn("BLIND --> HANDOFF", pipeline)
+        self.assertIn("HANDOFF --> HUMAN", pipeline)
+        self.assertNotIn("TRACE --> BLIND", pipeline)
+        self.assertNotIn("BLIND --> HUMAN", pipeline)
+
+    def test_genuine_handoff_gate_is_not_optional_for_release(self):
+        gate = (README.parent / "docs" / "HUMAN_EVAL_AUTOMATED_HANDOFF_GATE.md").read_text(encoding="utf-8")
+        status = gate.split("## Why the joint check is needed", 1)[0]
+        self.assertIn("Required operational pre-distribution check", status)
+        self.assertIn("Optional for synthetic/offline diagnostics", status)
+        self.assertIn("diagnostic PASS cannot authorize", status)
+        self.assertIn("necessary but not sufficient", status)
+
     def test_scientific_claim_stages_are_kept_distinct(self):
         status = section(self.doc, "## Research status", "## Experimental design")
         self.assertIn("The five-task pilot is diagnostic", status)
